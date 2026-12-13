@@ -20,6 +20,11 @@
 		A100000000000000000000B3 /* FollowUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B4 /* FollowUpdateChecker.swift */; };
 		A100000000000000000000B1 /* FollowUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B2 /* FollowUpdate.swift */; };
 		A100000000000000000000AF /* RankingSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B0 /* RankingSnapshotStore.swift */; };
+		A100000000000000000000F1 /* AccountKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F2 /* AccountKeychain.swift */; };
+		A100000000000000000000F3 /* HongguoAccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F4 /* HongguoAccountClient.swift */; };
+		A100000000000000000000F5 /* Store+HongguoAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F6 /* Store+HongguoAccount.swift */; };
+		A100000000000000000000F7 /* HongguoLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F8 /* HongguoLoginView.swift */; };
+		A100000000000000000000F9 /* HongguoAccountSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000FA /* HongguoAccountSection.swift */; };
 		A100000000000000000000AD /* RankingSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000AE /* RankingSnapshot.swift */; };
 		A100000000000000000000AB /* FeedSplice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000AC /* FeedSplice.swift */; };
 		A100000000000000000000A9 /* CoreRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000AA /* CoreRoute.swift */; };
@@ -97,6 +102,11 @@
 		A100000000000000000000B4 /* FollowUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowUpdateChecker.swift; sourceTree = "<group>"; };
 		A100000000000000000000B2 /* FollowUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/FollowUpdate.swift; sourceTree = "<group>"; };
 		A100000000000000000000B0 /* RankingSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankingSnapshotStore.swift; sourceTree = "<group>"; };
+		A100000000000000000000F2 /* AccountKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountKeychain.swift; sourceTree = "<group>"; };
+		A100000000000000000000F4 /* HongguoAccountClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HongguoAccountClient.swift; sourceTree = "<group>"; };
+		A100000000000000000000F6 /* Store+HongguoAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Store+HongguoAccount.swift"; sourceTree = "<group>"; };
+		A100000000000000000000F8 /* HongguoLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HongguoLoginView.swift; sourceTree = "<group>"; };
+		A100000000000000000000FA /* HongguoAccountSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HongguoAccountSection.swift; sourceTree = "<group>"; };
 		A100000000000000000000AE /* RankingSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/RankingSnapshot.swift; sourceTree = "<group>"; };
 		A100000000000000000000AC /* FeedSplice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/FeedSplice.swift; sourceTree = "<group>"; };
 		A100000000000000000000AA /* CoreRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/CoreRoute.swift; sourceTree = "<group>"; };
@@ -232,6 +242,9 @@
 				A100000000000000000000AC /* FeedSplice.swift */,
 				A100000000000000000000AE /* RankingSnapshot.swift */,
 				A100000000000000000000B0 /* RankingSnapshotStore.swift */,
+				A100000000000000000000F2 /* AccountKeychain.swift */,
+				A100000000000000000000F4 /* HongguoAccountClient.swift */,
+				A100000000000000000000F6 /* Store+HongguoAccount.swift */,
 				A100000000000000000000B2 /* FollowUpdate.swift */,
 				A100000000000000000000B4 /* FollowUpdateChecker.swift */,
 				A100000000000000000000B6 /* DramaMetadata.swift */,
@@ -257,6 +270,8 @@
 				A100000000000000000000BF /* ProducerView.swift */,
 				A10000000000000000000029 /* PlayerView.swift */,
 				A1000000000000000000002B /* SettingsView.swift */,
+				A100000000000000000000F8 /* HongguoLoginView.swift */,
+				A100000000000000000000FA /* HongguoAccountSection.swift */,
 				A1000000000000000000002C /* PosterView.swift */,
 				A10000000000000000000054 /* TVDesign.swift */,
 				A10000000000000000000056 /* PlayerControlsView.swift */,
@@ -425,6 +440,11 @@
 				A100000000000000000000AB /* FeedSplice.swift in Sources */,
 				A100000000000000000000AD /* RankingSnapshot.swift in Sources */,
 				A100000000000000000000AF /* RankingSnapshotStore.swift in Sources */,
+				A100000000000000000000F1 /* AccountKeychain.swift in Sources */,
+				A100000000000000000000F3 /* HongguoAccountClient.swift in Sources */,
+				A100000000000000000000F5 /* Store+HongguoAccount.swift in Sources */,
+				A100000000000000000000F7 /* HongguoLoginView.swift in Sources */,
+				A100000000000000000000F9 /* HongguoAccountSection.swift in Sources */,
 				A100000000000000000000B1 /* FollowUpdate.swift in Sources */,
 				A100000000000000000000B3 /* FollowUpdateChecker.swift in Sources */,
 				A100000000000000000000B5 /* DramaMetadata.swift in Sources */,

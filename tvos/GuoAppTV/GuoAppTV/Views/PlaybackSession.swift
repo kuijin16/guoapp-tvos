@@ -83,7 +83,7 @@ final class PlaybackSession: ObservableObject {
     /// 释放掉，避免用到过期地址。
     func playEpisode(at index: Int) {
         guard index != currentIndex, episodes.indices.contains(index) else { return }
-        saveProgress()
+        saveProgress(reportToCloud: true)
         controller.unload()
         if !PlaybackRules.keepsPrefetch(prefetchedIndex: prefetchedIndex, target: index) {
             if let stale = prefetchedPlan {
@@ -102,7 +102,7 @@ final class PlaybackSession: ObservableObject {
 
     /// 离开播放：存好进度、销毁句柄、取消加载与预取，释放核心里的播放会话。
     func stop() {
-        saveProgress()
+        saveProgress(reportToCloud: true)
         controller.stop()
         prefetchTask?.cancel()
         prefetchTask = nil
@@ -189,6 +189,7 @@ final class PlaybackSession: ObservableObject {
 
     func handleEnded() {
         if autoAdvance, currentIndex + 1 < episodes.count {
+            saveProgress(reportToCloud: true)
             currentIndex += 1
             startPosition = 0
             lastSavedPosition = -1
@@ -269,7 +270,7 @@ final class PlaybackSession: ObservableObject {
         }
     }
 
-    func saveProgress(position: Double? = nil, duration: Double? = nil) {
+    func saveProgress(position: Double? = nil, duration: Double? = nil, reportToCloud: Bool = false) {
         guard currentIndex < episodes.count else { return }
         let position = position ?? controller.progress.position
         let duration = duration ?? controller.progress.duration
@@ -283,6 +284,15 @@ final class PlaybackSession: ObservableObject {
             duration: duration,
             updatedAt: Date()
         ))
+        if reportToCloud {
+            store.reportHongguoProgress(
+                drama: drama,
+                episode: episode,
+                position: position,
+                duration: duration,
+                episodeCount: max(drama.episodes, episodes.count)
+            )
+        }
     }
 
     // MARK: - 下一集媒体预热

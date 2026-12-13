@@ -55,10 +55,20 @@ private struct PersistedState: Codable {
     var progress: [WatchProgress] = []
 }
 
+enum CloudSyncState: Equatable {
+    case idle
+    case syncing
+    case error(String)
+}
+
 @MainActor
 final class Store: ObservableObject {
     @Published private(set) var follows: [FollowedDrama] = []
     @Published private(set) var progress: [WatchProgress] = []
+    @Published var hongguoAccount: HongguoAccount?
+    @Published var cloudSyncState: CloudSyncState = .idle
+    @Published var lastCloudSyncAt: Date?
+    @Published var authExpired = false
 
     private let file: URL
 
@@ -69,6 +79,7 @@ final class Store: ObservableObject {
             for: .cachesDirectory, in: .userDomainMask
         ).first ?? FileManager.default.temporaryDirectory
         file = directory.appendingPathComponent("tv-state.json")
+        hongguoAccount = AccountKeychain.load()
         load()
     }
 
@@ -171,6 +182,14 @@ final class Store: ObservableObject {
         if progress.count > 500 {
             progress = Array(progress.sorted { $0.updatedAt > $1.updatedAt }.prefix(500))
         }
+        persist()
+    }
+
+    /// 供云端同步扩展写入合并后的进度。
+    func replaceProgress(_ entries: [WatchProgress]) {
+        progress = entries.count > 500
+            ? Array(entries.sorted { $0.updatedAt > $1.updatedAt }.prefix(500))
+            : entries
         persist()
     }
 

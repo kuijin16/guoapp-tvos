@@ -20,6 +20,9 @@ struct ContentView: View {
         .task {
             DiagnosticLog.record("launch")
             await appState.bootstrap()
+            if appState.initialized {
+                await store.syncHongguoCloudHistory()
+            }
         }
         // 「App 挂起后任何一集都播不了」：回到前台时恢复核心的本机播放服务，并记进诊断日志。
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
@@ -34,7 +37,10 @@ struct ContentView: View {
         // App 回到前台（tvOS 常常把 App 挂起好几天而不是重新启动）：再检查一次追剧更新。
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             reviveGateway("didBecomeActive")
-            if appState.initialized { FollowUpdateChecker.shared.checkIfDue(store: store) }
+            if appState.initialized {
+                FollowUpdateChecker.shared.checkIfDue(store: store)
+                Task { await store.syncHongguoCloudHistory() }
+            }
         }
     }
 

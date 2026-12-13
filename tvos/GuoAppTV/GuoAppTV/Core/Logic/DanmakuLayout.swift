@@ -14,7 +14,7 @@ struct DanmakuLayout {
         let lane: Int
     }
 
-    let lanes: Int
+    private(set) var lanes: Int
     let speed: Double
     let gap: Double
     let maxWait: Double
@@ -32,13 +32,26 @@ struct DanmakuLayout {
         lanes: Int = 6, speed: Double = 240, gap: Double = 48, maxWait: Double = 2, maxWaiting: Int = 24,
         screenWidth: Double = 1920
     ) {
-        self.lanes = lanes
+        let clampedLanes = max(1, lanes)
+        self.lanes = clampedLanes
         self.speed = speed
         self.gap = gap
         self.maxWait = maxWait
         self.maxWaiting = maxWaiting
         self.screenWidth = screenWidth
-        freeAt = Array(repeating: 0, count: lanes)
+        freeAt = Array(repeating: 0, count: clampedLanes)
+    }
+
+    /// 更新最大行数：保留已有轨道的冷却时间，避免缩小或放大时重叠。
+    mutating func setLanes(_ newLanes: Int) {
+        let clamped = max(1, newLanes)
+        guard clamped != lanes else { return }
+        lanes = clamped
+        if freeAt.count < clamped {
+            freeAt.append(contentsOf: repeatElement(0, count: clamped - freeAt.count))
+        } else if freeAt.count > clamped {
+            freeAt.removeLast(freeAt.count - clamped)
+        }
     }
 
     /// 从右边进屏到左边完全出屏要飘多久。

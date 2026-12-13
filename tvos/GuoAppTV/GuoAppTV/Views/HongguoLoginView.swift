@@ -1,0 +1,187 @@
+import SwiftUI
+import UIKit
+
+/// 红果扫码登录弹窗：展示二维码并每 2 秒轮询登录状态。
+struct HongguoLoginView: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var phase: Phase = .loading
+    @State private var qrImage: UIImage?
+    @State private var refreshTrigger = 0
+
+    private enum Phase: Equatable {
+        case loading
+        case pending
+        case scanned
+        case confirmed
+        case expired(String)
+        case failed(String)
+    }
+
+    var body: some View {
+        VStack(spacing: 32) {
+            header
+            qrBox
+            statusView
+            actions
+        }
+        .padding(48)
+        .frame(width: 680)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(TVTheme.background)
+        )
+        .task(id: refreshTrigger) {
+            await runLoginFlow()
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 10) {
+            Text("扫码登录红果")
+                .font(.system(size: TVTheme.TextSize.headline, weight: .bold))
+                .foregroundColor(TVTheme.textPrimary)
+            Text("登录后自动同步手机端观看记录与进度")
+                .font(.system(size: TVTheme.TextSize.caption))
+                .foregroundColor(TVTheme.textSecondary)
+        }
+    }
+
+    private var qrBox: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.white)
+                .frame(width: 320, height: 320)
+            if let qrImage {
+                Image(uiImage: qrImage)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 272, height: 272)
+                    .opacity(isDimmed ? 0.25 : 1)
+            } else if case .loading = phase {
+                ProgressView()
+                    .tint(TVTheme.ink)
+            }
+            if case .confirmed = phase {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 72))
+                    .foregroundColor(.green)
+            }
+        }
+    }
+
+    private var statusView: some View {
+        Text(statusText)
+            .font(.system(size: TVTheme.TextSize.body, weight: .medium))
+            .foregroundColor(statusColor)
+            .multilineTextAlignment(.center)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 24) {
+            if needsRefresh {
+                TVPrimaryButton(title: "刷新二维码", icon: "arrow.clockwise") {
+                    refreshTrigger += 1
+                }
+            }
+            TVSecondaryButton(title: "关闭") {
+                dismiss()
+            }
+        }
+    }
+
+    private var isDimmed: Bool {
+        switch phase {
+        case .expired, .failed, .confirmed: return true
+        default: return false
+        }
+    }
+
+    private var needsRefresh: Bool {
+        switch phase {
+        case .expired, .failed: return true
+        default: return false
+        }
+    }
+
+    private var statusText: String {
+        switch phase {
+        case .loading: return "正在获取二维码…"
+        case .pending: return "请用手机红果 / 抖音扫码"
+        case .scanned: return "已扫码，请在手机确认登录"
+        case .confirmed: return "登录成功，正在同步记录…"
+        case .expired(let text), .failed(let text): return text
+        }
+    }
+
+    private var statusColor: Color {
+        switch phase {
+        case .scanned, .confirmed: return TVTheme.textPrimary
+        case .expired, .failed: return TVTheme.accent
+        default: return TVTheme.textSecondary
+        }
+    }
+
+    private func runLoginFlow() async {
+        phase = .loading
+        qrImage = nil
+        do {
+            let session = try await CoreClient.shared.hongguoQrStart()
+            guard let image = Self.decodeQRImage(session.qrcodeBase64) else {
+                phase = .failed("二维码数据无效，请刷新重试")
+                return
+            }
+            qrImage = image
+            phase = .pending
+            await pollLoop(token: session.token)
+        } catch is CancellationError {
+            return
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    private func pollLoop(token: String) async {
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(2))
+                let result = try await CoreClient.shared.hongguoQrPoll(token: token)
+                switch result.status {
+                case .pending:
+                    phase = .pending
+                case .scanned:
+                    phase = .scanned
+                case .expired:
+                    phase = .expired("二维码已过期，请刷新重试")
+                    return
+                case .cancelled:
+                    phase = .expired("已取消登录，请刷新二维码重试")
+                    return
+                case .confirmed:
+                    guard let account = result.account else {
+                        phase = .failed("未获取到账号信息，请刷新重试")
+                        return
+                    }
+                    store.completeHongguoLogin(account)
+                    phase = .confirmed
+                    try? await Task.sleep(for: .milliseconds(800))
+                    if !Task.isCancelled { dismiss() }
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                phase = .failed(error.localizedDescription)
+                return
+            }
+        }
+    }
+
+    private static func decodeQRImage(_ raw: String) -> UIImage? {
+        let base64 = raw.components(separatedBy: ",").last ?? raw
+        guard let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else { return nil }
+        return UIImage(data: data)
+    }
+}

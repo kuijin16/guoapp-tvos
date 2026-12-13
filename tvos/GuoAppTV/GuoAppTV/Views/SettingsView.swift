@@ -12,6 +12,7 @@ struct SettingsView: View {
     /// Caches 文件夹占用（后台算出）；nil 表示还在算。
     @State private var storageBytes: Int64?
     @AppStorage("danmakuEnabled") private var danmakuEnabled = true
+    @AppStorage("danmakuMaxLines") private var danmakuMaxLines = 6
     @AppStorage("autoAdvance") private var autoAdvance = true
     @AppStorage("playbackDiagnostics") private var diagnosticsEnabled = false
     @AppStorage("preferredQuality") private var preferredQuality = 0
@@ -29,6 +30,8 @@ struct SettingsView: View {
     private static let qualityOptions = [0, 1080, 720, 480]
     /// 倍速选项：与 iOS 端 playbackSpeeds 一致。
     private static let speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+    /// 弹幕最大显示行数挡位。
+    private static let danmakuLineOptions = [2, 3, 4, 6]
 
     private static func qualityLabel(_ value: Int) -> String {
         value == 0 ? "自动 · 优先高清" : "\(value)P"
@@ -52,6 +55,7 @@ struct SettingsView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         VStack(alignment: .leading, spacing: TVTheme.sectionSpacing) {
+                            HongguoAccountSection()
                             followGroup
                             if appState.allSources { sourceGroup }
                             storageAboutGroup
@@ -182,11 +186,60 @@ struct SettingsView: View {
             TVSettingDivider()
             TVToggleRow(title: "弹幕", isOn: $danmakuEnabled)
             TVSettingDivider()
+            danmakuLinesRow
+            TVSettingDivider()
             TVToggleRow(title: "画质增强", isOn: $videoEnhancement)
             TVSettingDivider()
             TVToggleRow(title: "播放诊断", isOn: $diagnosticsEnabled)
             TVSettingDivider()
             note("清晰度在下一次打开剧集时生效；倍速和弹幕也可在播放时从控件里实时调整。画质增强用神经超分补细节，低清源更清晰、更耗电，放大不足时自动不生效，下一集起生效。")
+        }
+    }
+
+    private var danmakuLinesRow: some View {
+        let options = Self.danmakuLineOptions
+        let currentIndex = options.firstIndex(of: danmakuMaxLines)
+        let canStepDown = (currentIndex ?? 1) > 0
+        let canStepUp = (currentIndex ?? 0) < options.count - 1
+        return TVSettingRow {
+            stepDanmakuLines(1, wrap: true)
+        } label: {
+            HStack(spacing: 12) {
+                Text("弹幕行数")
+                    .font(.system(size: TVTheme.TextSize.body, weight: .medium))
+                Spacer()
+                Image(systemName: "chevron.left")
+                    .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
+                    .foregroundColor(canStepDown ? TVTheme.textTertiary : TVTheme.textTertiary.opacity(0.3))
+                Text("\(danmakuMaxLines) 行")
+                    .font(.system(size: TVTheme.TextSize.body).monospacedDigit())
+                    .foregroundColor(TVTheme.textSecondary)
+                    .frame(minWidth: 56)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
+                    .foregroundColor(canStepUp ? TVTheme.textTertiary : TVTheme.textTertiary.opacity(0.3))
+            }
+        }
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: stepDanmakuLines(-1, wrap: false)
+            case .right: stepDanmakuLines(1, wrap: false)
+            default: break
+            }
+        }
+    }
+
+    private func stepDanmakuLines(_ delta: Int, wrap: Bool) {
+        let options = Self.danmakuLineOptions
+        guard let index = options.firstIndex(of: danmakuMaxLines) else {
+            danmakuMaxLines = options.first ?? 6
+            return
+        }
+        let next = index + delta
+        if wrap {
+            danmakuMaxLines = options[(next + options.count) % options.count]
+        } else if options.indices.contains(next) {
+            danmakuMaxLines = options[next]
         }
     }
 

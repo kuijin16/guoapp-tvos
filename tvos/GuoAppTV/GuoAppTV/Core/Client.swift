@@ -2,13 +2,19 @@ import Foundation
 
 enum CoreError: LocalizedError {
     case message(String)
+    case coded(code: String, message: String)
     case transport(String)
 
     var errorDescription: String? {
         switch self {
-        case .message(let text): return text
-        case .transport(let text): return text
+        case .message(let text), .coded(_, let text), .transport(let text):
+            return text
         }
+    }
+
+    var code: String? {
+        if case .coded(let code, _) = self { return code }
+        return nil
     }
 }
 
@@ -71,7 +77,7 @@ actor CoreClient {
     }
 
     /// session：核心读会话的键（只用于读请求）；给了就带上 session 与递增的 sequence。
-    private func call(_ payload: [String: Any], session: String? = nil) async throws -> [String: Any] {
+    func call(_ payload: [String: Any], session: String? = nil) async throws -> [String: Any] {
         var payload = payload
         if let session {
             readSequence += 1
@@ -104,6 +110,9 @@ actor CoreClient {
             let message = envelope["error"] as? String ?? "读取失败，请重试"
             // 被同一会话里更新的请求取消：不是失败。
             if CoreRoute.isCancellation(message: message) { throw CancellationError() }
+            if let code = envelope["code"] as? String, !code.isEmpty {
+                throw CoreError.coded(code: code, message: message)
+            }
             throw CoreError.message(message)
         }
         return envelope["data"] as? [String: Any] ?? [:]

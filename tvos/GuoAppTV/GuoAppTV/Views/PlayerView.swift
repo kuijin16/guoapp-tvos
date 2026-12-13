@@ -6,7 +6,7 @@ import UIKit
 // MARK: - 弹幕浮层
 
 /// 透明浮层，加到播放容器视图上。
-/// 弹幕从右向左同一速度飘过，分 6 行；放哪一行、什么时候放、要不要放由 DanmakuLayout 决定：
+/// 弹幕从右向左同一速度飘过，按设置的显示行数分行；放哪一行、什么时候放、要不要放由 DanmakuLayout 决定：
 /// 前一条整条进屏后这一行才放下一条，不会叠在一起，一下子来太多时多出来的最多等 2 秒、等不到就不发；
 /// 同一句话屏上最多一条。很长的弹幕截到 1200 pt（末尾「…」），免得一条占住一行二十几秒。
 final class DanmakuOverlayView: UIView {
@@ -15,7 +15,14 @@ final class DanmakuOverlayView: UIView {
     private static let laneHeight: CGFloat = 44
     private static let topInset: CGFloat = 20
 
-    private var layout = DanmakuLayout()
+    private static let defaultMaxLines = 6
+
+    private static var configuredMaxLines: Int {
+        let saved = UserDefaults.standard.object(forKey: "danmakuMaxLines") as? Int
+        return max(1, saved ?? defaultMaxLines)
+    }
+
+    private var layout = DanmakuLayout(lanes: configuredMaxLines)
     /// 有弹幕在排队时，等到有行空出来再放。
     private var wakeTask: Task<Void, Never>?
 
@@ -28,6 +35,7 @@ final class DanmakuOverlayView: UIView {
 
     func emit(texts: [String]) {
         guard bounds.width > 0, !texts.isEmpty else { return }
+        layout.setLanes(Self.configuredMaxLines)
         let comments = texts.map { text in
             let measured = ceil((text as NSString).size(withAttributes: [.font: Self.font]).width)
             return (text: text, width: Double(min(measured, Self.maxLabelWidth)))

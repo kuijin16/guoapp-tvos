@@ -1,8 +1,8 @@
 diff --git a/native/core/app_runtime.go b/native/core/app_runtime.go
-index e3ae003..f7ce1ca 100644
+index d8f63d8..206500c 100644
 --- a/native/core/app_runtime.go
 +++ b/native/core/app_runtime.go
-@@ -99,6 +99,7 @@ type nativeDrama struct {
+@@ -106,6 +106,7 @@ type nativeDrama struct {
  	Tags           []string `json:"tags,omitempty"`
  	ReleaseStatus  string   `json:"releaseStatus,omitempty"`
  	Badge          string   `json:"badge,omitempty"`
@@ -10,7 +10,25 @@ index e3ae003..f7ce1ca 100644
  }
  
  type nativeInput struct {
-@@ -238,7 +239,7 @@ func nativeNormalize(drama Drama) nativeDrama {
+@@ -136,6 +137,17 @@ type nativeInput struct {
+ 	Version         string                  `json:"version"`
+ 	Since           string                  `json:"since"`
+ 	Account         soraniAccountInput      `json:"account"`
++	Token           string                  `json:"token"`
++	Cookie          string                  `json:"cookie"`
++	TTToken         string                  `json:"ttToken"`
++	DeviceID        string                  `json:"deviceId"`
++	InstallID       string                  `json:"installId"`
++	DeviceCookie    string                  `json:"deviceCookie"`
++	BookID          string                  `json:"bookId"`
++	VID             string                  `json:"vid"`
++	EpisodeIndex    int                     `json:"episodeIndex"`
++	PositionMS      int64                   `json:"positionMs"`
++	EpisodeCount    int                     `json:"episodeCount"`
+ }
+ 
+ type nativeCatalogResult struct {
+@@ -246,7 +258,7 @@ func nativeNormalize(drama Drama) nativeDrama {
  		Description: firstNonEmpty(drama.Desc, drama.Intro), Cover: cover, Episodes: episodes,
  		Category: nativeDramaCategory(drama), VIP: drama.VIP,
  		Heat: drama.Heat, Views: drama.Views, OnlineDate: providerReleaseDate(drama.OnlineDate), Score: nativeDramaScore(drama.Score),
@@ -19,7 +37,32 @@ index e3ae003..f7ce1ca 100644
  }
  
  func nativeDramaScore(score string) string {
-@@ -411,6 +412,10 @@ func nativeDispatch(input nativeInput) (any, error) {
+@@ -330,6 +342,9 @@ func NativeRequest(raw string) (result string) {
+ 		if errors.Is(err, errSoraniLoginRequired) || errors.Is(err, errSoraniLoginExpired) {
+ 			envelope["code"] = "source_login"
+ 		}
++		if errors.Is(err, errHongguoAuthExpired) {
++			envelope["code"] = "AUTH_EXPIRED"
++		}
+ 		var backoff *requestBackoff
+ 		if errors.As(err, &backoff) {
+ 			envelope["code"] = "source_blocked"
+@@ -407,6 +422,14 @@ func nativeDispatch(input nativeInput) (any, error) {
+ 		return engine.cachedRecommendations(input.Category)
+ 	case "hongguoDevices":
+ 		return engine.hongguoDevices(ctx, input.Command == "register")
++	case "hongguoQrStart":
++		return engine.downloader.hongguoQrStart(ctx)
++	case "hongguoQrPoll":
++		return engine.downloader.hongguoQrPoll(ctx, input.Token)
++	case "hongguoCloudHistory":
++		return engine.downloader.hongguoCloudHistory(ctx, input)
++	case "hongguoReportProgress":
++		return engine.downloader.hongguoReportProgress(ctx, input)
+ 	case "soraniAccount":
+ 		return engine.downloader.soraniAccount(ctx, input.Command, input.Account)
+ 	case "rankingBoards":
+@@ -419,6 +442,10 @@ func nativeDispatch(input nativeInput) (any, error) {
  		return map[string]any{"items": boards}, nil
  	case "rankings":
  		return engine.nativeRanking(ctx, input)
