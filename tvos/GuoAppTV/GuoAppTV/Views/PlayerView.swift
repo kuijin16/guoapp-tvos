@@ -268,11 +268,17 @@ private struct PlayerScreen: View {
                     }
                     // 遥控器点按（Select）切暂停，并显示控件。
                     .onTapGesture { togglePause() }
-                if controller.progress.duration <= 0 && session.error == nil {
-                    ProgressView()
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
+            }
+            if isLoadingOverlayVisible {
+                PlayerAmbientLoadingView(
+                    drama: drama,
+                    episodeNumber: currentEpisodeNumber,
+                    statusText: session.plan == nil ? "正在准备播放…" : "正在缓冲…"
+                )
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+            if session.plan != nil {
                 if controls.visible && session.error == nil {
                     PlayerControlsOverlay(
                         title: drama.title,
@@ -331,16 +337,12 @@ private struct PlayerScreen: View {
                 .padding(60)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(TVTheme.background.ignoresSafeArea())
-            } else if session.plan == nil {
-                TVLoadingView("正在解析播放地址…")
-                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: controls.visible)
-        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: session.plan == nil)
-        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: controller.progress.duration <= 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isLoadingOverlayVisible)
         .onPlayPauseCommand { togglePause() }
         .onExitCommand {
             // Menu：先收起控件，再按一次才退出播放。
@@ -408,6 +410,15 @@ private struct PlayerScreen: View {
 
     // MARK: - 播放控件
 
+    private var isLoadingOverlayVisible: Bool {
+        session.error == nil && (session.plan == nil || controller.progress.duration <= 0)
+    }
+
+    private var currentEpisodeNumber: Int? {
+        guard episodes.indices.contains(session.currentIndex) else { return nil }
+        return episodes[session.currentIndex].number
+    }
+
     private var episodeSubtitle: String {
         guard episodes.indices.contains(session.currentIndex) else { return "" }
         return "第 \(episodes[session.currentIndex].number) 集 · 共 \(episodes.count) 集"
@@ -466,5 +477,75 @@ private struct PlayerScreen: View {
         }
         let fraction = saved.position / saved.duration
         return fraction > 0.005 ? min(fraction, 1) : nil
+    }
+}
+
+// MARK: - 起播氛围封面加载层
+
+/// 解析播放地址或首帧出画前的加载遮罩：用 96px 降采样封面做柔和模糊氛围底，
+/// 居中展示剧名、集数与缓冲状态，首帧就绪后平滑淡出。
+private struct PlayerAmbientLoadingView: View {
+    let drama: Drama
+    let episodeNumber: Int?
+    let statusText: String
+
+    @State private var coverImage: UIImage?
+    @State private var loadedKey: String?
+
+    var body: some View {
+        let key = cacheKey
+        let currentImage = loadedKey == key ? coverImage : nil
+
+        ZStack {
+            Color.black
+                .overlay {
+                    if let currentImage {
+                        Image(uiImage: currentImage)
+                            .resizable()
+                            .scaledToFill()
+                            .blur(radius: 10, opaque: true)
+                            .drawingGroup()
+                    }
+                }
+                .clipped()
+                .ignoresSafeArea()
+
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                Text(drama.title)
+                    .font(.system(size: TVTheme.TextSize.title2, weight: .bold))
+                    .foregroundColor(TVTheme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+
+                if let episodeNumber {
+                    Text("第 \(episodeNumber) 集")
+                        .font(.system(size: TVTheme.TextSize.headline, weight: .medium))
+                        .foregroundColor(TVTheme.textSecondary)
+                }
+
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text(statusText)
+                        .font(.system(size: TVTheme.TextSize.callout, weight: .medium))
+                        .foregroundColor(TVTheme.textSecondary)
+                }
+                .padding(.top, 8)
+            }
+            .padding(.horizontal, TVTheme.pageInset)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: key) {
+            let fetched = await PosterCache.shared.image(for: drama, maxPixelSize: 96)
+            guard !Task.isCancelled, key == cacheKey else { return }
+            coverImage = fetched
+            loadedKey = fetched == nil ? nil : key
+        }
+    }
+
+    private var cacheKey: String {
+        "\(drama.id)\0\(drama.cover)"
     }
 }
