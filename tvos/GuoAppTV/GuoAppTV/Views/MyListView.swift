@@ -1,12 +1,78 @@
 import SwiftUI
 
-/// 追剧页（redfruit 样式）：上面「继续观看」卡片（点按或播放键直接续播），下面「我的追剧」海报。
-/// 合并了原来的「追剧」和「最近观看」两页。
+/// 集数筛选条件（按最近观看记录的集数过滤）。
+private enum EpisodeFilter: Int, CaseIterable, Identifiable {
+    case all = 0
+    case ep5 = 5
+    case ep10 = 10
+    case ep50 = 50
+    case ep100 = 100
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部（看过的）"
+        case .ep5: return "看过 5 集+"
+        case .ep10: return "看过 10 集+"
+        case .ep50: return "看过 50 集+"
+        case .ep100: return "看过 100 集+"
+        }
+    }
+
+    func matches(_ entry: WatchProgress) -> Bool {
+        self == .all || entry.episode >= rawValue
+    }
+}
+
+/// 按观看日期分组的记录区块。
+private struct WatchDateSection: Identifiable {
+    let date: Date
+    let title: String
+    let items: [CollapsedSeriesItem<WatchProgress>]
+
+    var id: Date { date }
+
+    static func group(
+        _ items: [CollapsedSeriesItem<WatchProgress>],
+        calendar: Calendar = .current,
+        now: Date = Date()
+    ) -> [WatchDateSection] {
+        var buckets: [Date: [CollapsedSeriesItem<WatchProgress>]] = [:]
+        for collapsed in items {
+            let day = calendar.startOfDay(for: collapsed.item.updatedAt)
+            buckets[day, default: []].append(collapsed)
+        }
+        return buckets.keys.sorted(by: >).map { day in
+            WatchDateSection(
+                date: day,
+                title: label(for: day, calendar: calendar, now: now),
+                items: buckets[day] ?? []
+            )
+        }
+    }
+
+    private static func label(for day: Date, calendar: Calendar, now: Date) -> String {
+        if calendar.isDateInToday(day) { return "今天" }
+        if calendar.isDateInYesterday(day) { return "昨天" }
+        let comps = calendar.dateComponents([.year, .month, .day], from: day)
+        let year = comps.year ?? 0
+        let month = comps.month ?? 0
+        let dayOfMonth = comps.day ?? 0
+        if year == calendar.component(.year, from: now) {
+            return "\(month)月\(dayOfMonth)日"
+        }
+        return "\(year)年\(month)月\(dayOfMonth)日"
+    }
+}
+
+/// 追剧页：顶部集数筛选 + 按观看日期倒序分组的多列网格 + 我的追剧多列网格。
 struct MyListView: View {
     @EnvironmentObject private var store: Store
     @StateObject private var launcher = PlaybackLauncher()
     @State private var path: [Drama] = []
     @State private var openedFollowHook = false
+    @State private var selectedFilter: EpisodeFilter = .all
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -44,60 +110,111 @@ struct MyListView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
-                    continueWatching
-                    followed
+                    watchHistorySection
+                    followedSection
                 }
+                .padding(.horizontal, 80)
                 .padding(.vertical, 40)
             }
         }
     }
 
-    // MARK: - 继续观看
+    // MARK: - 继续观看（集数筛选 + 按日期分组多列网格）
 
     @ViewBuilder
-    private var continueWatching: some View {
+    private var watchHistorySection: some View {
         // 同一系列只留最新看的那一部（第二部看到一半就不再单独列第一部）。
-        let history = SeriesGrouping.newestPartPerSeries(
+        let allHistory = SeriesGrouping.newestPartPerSeries(
             store.recentHistory, title: \.drama.title, source: \.drama.source
         )
-        if !history.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                shelfHeader("继续观看", hint: "按播放键直接续播 · 长按可查看详情或移除")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 40) {
-                        ForEach(history, id: \.item.drama.id) { collapsed in
-                            let entry = collapsed.item
-                            Button {
-                                launcher.play(entry.drama, store: store)
-                            } label: {
-                                ContinueWatchingCard(
-                                    progress: entry,
-                                    isLoading: launcher.loadingDramaID == entry.drama.id,
-                                    seriesTitle: collapsed.seriesTitle,
-                                    partLabel: collapsed.partLabel,
-                                    updateBadge: store.updateBadge(for: entry.drama.id)
-                                )
-                            }
-                            .buttonStyle(ContinueCardButtonStyle())
-                            .onPlayPauseCommand { launcher.play(entry.drama, store: store) }
-                            .contextMenu {
-                                Button {
-                                    path.append(entry.drama)
-                                } label: {
-                                    Label("查看详情", systemImage: "info.circle")
-                                }
-                                Button(role: .destructive) {
-                                    store.deleteHistory(for: entry.drama)
-                                } label: {
-                                    Label("从观看记录中移除", systemImage: "trash")
-                                }
-                            }
+        if !allHistory.isEmpty {
+            let filtered = allHistory.filter { selectedFilter.matches($0.item) }
+            let sections = WatchDateSection.group(filtered)
+            VStack(alignment: .leading, spacing: 28) {
+                shelfHeader("继续观看", hint: "按播放键或点按直接续播 · 长按查看详情或移除")
+                filterBar(resultCount: filtered.count)
+                if sections.isEmpty {
+                    TVStatusView(
+                        icon: "film.stack",
+                        title: "没有符合条件的观看记录",
+                        message: "试试切换其他集数筛选，或继续看剧",
+                        expands: false
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                } else {
+                    ForEach(sections) { section in
+                        dateSectionGrid(section)
+                    }
+                }
+            }
+        }
+    }
+
+    private func filterBar(resultCount: Int) -> some View {
+        HStack(spacing: 16) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(EpisodeFilter.allCases) { filter in
+                        TVChip(title: filter.title, isSelected: filter == selectedFilter, compact: true) {
+                            selectedFilter = filter
                         }
                     }
-                    // 给焦点放大与投影留出空间
-                    .padding(.horizontal, 80)
-                    .padding(.vertical, 30)
                 }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+            }
+            Text("共 \(resultCount) 部")
+                .font(.system(size: TVTheme.TextSize.caption, weight: .medium))
+                .foregroundColor(TVTheme.textSecondary)
+                .fixedSize()
+        }
+    }
+
+    private func dateSectionGrid(_ section: WatchDateSection) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            TVSectionHeader(
+                title: section.title,
+                icon: "calendar",
+                trailing: "\(section.items.count) 部"
+            )
+            LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
+                ForEach(section.items, id: \.item.drama.id) { collapsed in
+                    historyPosterCard(collapsed)
+                }
+            }
+            .prefetchesOnPosterFocus(section.items.map(\.item.drama))
+        }
+    }
+
+    private func historyPosterCard(_ collapsed: CollapsedSeriesItem<WatchProgress>) -> some View {
+        let entry = collapsed.item
+        let status = WatchStatus(
+            latestEpisode: entry.episode,
+            position: entry.position,
+            duration: entry.duration,
+            totalEpisodes: entry.drama.episodes
+        )
+        return TVPosterCard(
+            drama: entry.drama,
+            title: collapsed.seriesTitle,
+            subtitle: historySubtitle(collapsed, status: status),
+            progress: status.seriesFraction,
+            badge: store.updateBadge(for: entry.drama.id),
+            isLoading: launcher.loadingDramaID == entry.drama.id,
+            onSelect: { launcher.play(entry.drama, store: store) }
+        )
+        .onPlayPauseCommand { launcher.play(entry.drama, store: store) }
+        .contextMenu {
+            Button {
+                path.append(entry.drama)
+            } label: {
+                Label("查看详情", systemImage: "info.circle")
+            }
+            Button(role: .destructive) {
+                store.deleteHistory(for: entry.drama)
+            } label: {
+                Label("从观看记录中移除", systemImage: "trash")
             }
         }
     }
@@ -105,35 +222,38 @@ struct MyListView: View {
     // MARK: - 我的追剧
 
     @ViewBuilder
-    private var followed: some View {
+    private var followedSection: some View {
         if !store.follows.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                shelfHeader("我的追剧", hint: "长按可取消追剧")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 40) {
-                        ForEach(store.follows, id: \.drama.id) { follow in
-                            TVPosterCard(
-                                drama: follow.drama,
-                                subtitle: followCaption(follow.drama),
-                                badge: store.updateBadge(for: follow.drama.id),
-                                isLoading: launcher.loadingDramaID == follow.drama.id
-                            )
-                                .frame(width: 200)
-                                .onPlayPauseCommand { launcher.play(follow.drama, store: store) }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        store.toggleFollow(follow.drama)
-                                    } label: {
-                                        Label("取消追剧", systemImage: "bookmark.slash")
-                                    }
-                                }
+            VStack(alignment: .leading, spacing: 20) {
+                shelfHeader("我的追剧", hint: "共 \(store.follows.count) 部 · 长按可取消追剧")
+                LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
+                    ForEach(store.follows, id: \.drama.id) { follow in
+                        TVPosterCard(
+                            drama: follow.drama,
+                            subtitle: followCaption(follow.drama),
+                            badge: store.updateBadge(for: follow.drama.id),
+                            isLoading: launcher.loadingDramaID == follow.drama.id
+                        )
+                        .onPlayPauseCommand { launcher.play(follow.drama, store: store) }
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                store.toggleFollow(follow.drama)
+                            } label: {
+                                Label("取消追剧", systemImage: "bookmark.slash")
+                            }
                         }
                     }
-                    .padding(.horizontal, 80)
-                    .padding(.vertical, 30)
                 }
+                .prefetchesOnPosterFocus(store.follows.map(\.drama))
             }
         }
+    }
+
+    private func historySubtitle(_ collapsed: CollapsedSeriesItem<WatchProgress>, status: WatchStatus) -> String {
+        [collapsed.partLabel, status.cardCaption]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 
     private func followCaption(_ drama: Drama) -> String {
@@ -157,6 +277,5 @@ struct MyListView: View {
                 .font(.system(size: TVTheme.TextSize.caption))
                 .foregroundColor(TVTheme.textTertiary)
         }
-        .padding(.horizontal, 80)
     }
 }
