@@ -31,7 +31,7 @@ struct SettingsView: View {
     /// 倍速选项：与 iOS 端 playbackSpeeds 一致。
     private static let speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
     /// 弹幕最大显示行数挡位。
-    private static let danmakuLineOptions = [2, 3, 4, 6]
+    private static let danmakuLineOptions = [1, 2, 3, 4, 6]
 
     private static func qualityLabel(_ value: Int) -> String {
         value == 0 ? "自动 · 优先高清" : "\(value)P"
