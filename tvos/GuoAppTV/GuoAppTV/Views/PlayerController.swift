@@ -57,6 +57,8 @@ final class PlayerController: NSObject, ObservableObject {
     var showsDiagnostics = false
     /// 是否已暂停（播放控件显示暂停 / 播放图标、暂停时不自动隐藏控件）。
     @Published private(set) var isPaused = false
+    /// 起播加载期间的当前下载网速（字节/秒，出画后归零）。
+    @Published private(set) var cacheSpeedBytesPerSec: Int64 = 0
     /// 视频画面的像素尺寸（video-params/w、h）；推荐页 hero 按它选竖屏 / 横屏版式。
     /// 只在变化时发布，起播与停止时清空。
     @Published private(set) var videoSize: CGSize?
@@ -455,6 +457,8 @@ final class PlayerController: NSObject, ObservableObject {
             positionMs: Int(progress.position * 1000),
             durationMs: Int(max(0, progress.duration) * 1000)
         )
+        let speed: Int64 = progress.duration <= 0 ? max(0, getInt64("cache-speed")) : 0
+        if speed != cacheSpeedBytesPerSec { cacheSpeedBytesPerSec = speed }
         if showsDiagnostics { updateDebugInfo(paused: paused) }
     }
 
