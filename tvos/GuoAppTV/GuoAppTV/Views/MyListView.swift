@@ -3,6 +3,7 @@ import SwiftUI
 /// 集数筛选条件（按最近观看记录的集数过滤）。
 private enum EpisodeFilter: Int, CaseIterable, Identifiable {
     case all = 0
+    case ep2 = 2
     case ep5 = 5
     case ep10 = 10
     case ep50 = 50
@@ -13,6 +14,7 @@ private enum EpisodeFilter: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .all: return "全部（看过的）"
+        case .ep2: return "看过 2 集+"
         case .ep5: return "看过 5 集+"
         case .ep10: return "看过 10 集+"
         case .ep50: return "看过 50 集+"
@@ -72,7 +74,7 @@ struct MyListView: View {
     @StateObject private var launcher = PlaybackLauncher()
     @State private var path: [Drama] = []
     @State private var openedFollowHook = false
-    @State private var selectedFilter: EpisodeFilter = .all
+    @State private var selectedFilter: EpisodeFilter = .ep2
 
     var body: some View {
         NavigationStack(path: $path) {
