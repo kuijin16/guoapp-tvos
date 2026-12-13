@@ -33,6 +33,7 @@ final class PlaybackSession: ObservableObject {
 
     private var startPosition: Double
     private var lastSavedPosition = -1.0
+    private var hasStarted = false
     /// 下一集预取好的播放计划（还剩 60 秒时后台解析好，切集时直接用）。
     /// 当前这集的播放地址是在本机播放服务的第几代时拿到的（见 GatewayGeneration）。
     private var planGeneration = GatewayGeneration()
@@ -71,6 +72,8 @@ final class PlaybackSession: ObservableObject {
     // MARK: - 起播 / 换集
 
     func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
         startLoad()
     }
 

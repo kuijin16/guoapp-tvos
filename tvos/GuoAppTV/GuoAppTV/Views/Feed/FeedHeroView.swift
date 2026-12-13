@@ -139,6 +139,7 @@ struct FeedHeroView: View {
                 startPosition: presentation.startPosition,
                 store: store
             )
+            .id(presentation.id)
         }
     }
 
