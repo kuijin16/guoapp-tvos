@@ -37,12 +37,10 @@ actor PosterCache {
     }
 
     /// 预先加载即将出现的封面（低优先级、依次加载、失败忽略）；已在内存或正在加载的跳过。
-    nonisolated func prefetch(_ dramas: [Drama], maxPixelSize: Int) {
-        guard !dramas.isEmpty else { return }
-        Task(priority: .utility) {
-            for drama in dramas {
-                _ = await image(for: drama, maxPixelSize: maxPixelSize)
-            }
+    func prefetch(_ dramas: [Drama], maxPixelSize: Int) async {
+        for drama in dramas {
+            guard !Task.isCancelled else { return }
+            _ = await image(for: drama, maxPixelSize: maxPixelSize)
         }
     }
 
@@ -59,11 +57,12 @@ struct TVPosterImage: View {
     let drama: Drama
     /// 显示时的最长边（pt）：默认按海报 420 高 × 焦点放大 1.10；详情页海报 300×450 也在此内。
     var maxPointSize: CGFloat = 462
-    @State private var image: UIImage?
+    @State private var loaded: (key: String, image: UIImage)?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        ZStack {
+        let image = loaded?.key == imageKey ? loaded?.image : nil
+        return ZStack {
             Rectangle().fill(TVTheme.surface)
             if image == nil {
                 VStack(spacing: 10) {
@@ -87,10 +86,15 @@ struct TVPosterImage: View {
         .aspectRatio(2 / 3, contentMode: .fit)
         .clipped()
         .animation(.easeIn(duration: 0.25), value: image != nil)
-        .task(id: "\(drama.id)\0\(drama.cover)\0\(pixelSize)") {
-            image = await PosterCache.shared.image(for: drama, maxPixelSize: pixelSize)
+        .task(id: imageKey) {
+            let key = imageKey
+            guard loaded?.key != key else { return }
+            let image = await PosterCache.shared.image(for: drama, maxPixelSize: pixelSize)
+            if !Task.isCancelled, let image { loaded = (key, image) }
         }
     }
+
+    private var imageKey: String { "\(drama.id)\0\(drama.cover)\0\(pixelSize)" }
 
     private var pixelSize: Int {
         ImageDownsampler.maxPixelSize(forPoints: maxPointSize, scale: displayScale)
@@ -108,14 +112,18 @@ struct PosterView: View {
 
 // MARK: - 焦点预取
 
-/// 海报获得焦点时调用（网格据此预取后面的封面和这部剧的详情）。按 key 判等，
-/// 内容不变时海报不会因为这个环境值重绘。
+/// 网格内容和显示比例不变时，焦点预取的环境值保持相等。
 struct PosterFocusAction: Equatable, Sendable {
-    let key: Int
-    let perform: @MainActor @Sendable (Drama) -> Void
+    let items: [Drama]
+    let scale: CGFloat
 
-    static func == (lhs: PosterFocusAction, rhs: PosterFocusAction) -> Bool {
-        lhs.key == rhs.key
+    @MainActor
+    func perform(_ drama: Drama) {
+        DetailPrefetch.shared.focused(
+            drama,
+            nearby: PosterPrefetchPlan.items(after: drama.id, in: items, id: \.id),
+            scale: scale
+        )
     }
 }
 
@@ -142,24 +150,14 @@ private struct PosterFocusPrefetch: ViewModifier {
     @Environment(\.displayScale) private var displayScale
 
     func body(content: Content) -> some View {
-        let items = items
-        let scale = displayScale
-        return content.environment(\.onPosterFocus, PosterFocusAction(key: items.map(\.id).hashValue) { drama in
-            DetailPrefetch.shared.focused(
-                drama,
-                nearby: PosterPrefetchPlan.items(after: drama.id, in: items, id: \.id),
-                scale: scale
-            )
-        })
+        content.environment(\.onPosterFocus, PosterFocusAction(items: items, scale: displayScale))
     }
 }
 
 // MARK: - 海报卡片
 
 /// 焦点海报卡：整卡可聚焦，进入详情页。
-/// 卡面保持干净：海报 + 标题 + 可选副标题 / 进度条，无厚重容器与多余边框。
-/// 焦点时只有轻微放大 + 柔和投影、无描边、无系统白框：
-/// 自定义 ButtonStyle 压住 tvOS 系统默认焦点白框，tvFocusEffect 关掉描边。
+/// 海报表面用细高光标记焦点，标题与副标题跟随卡片缩放。
 struct TVPosterCard: View {
     let drama: Drama
     var title: String? = nil
@@ -177,6 +175,7 @@ struct TVPosterCard: View {
     /// 那里没有外层的 NavigationStack，导航链接点了没反应，由调用方自己推详情页。
     var onSelect: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
     @Environment(\.onPosterFocus) private var onPosterFocus
 
@@ -227,6 +226,11 @@ struct TVPosterCard: View {
     private var poster: some View {
         TVPosterImage(drama: drama)
             .clipShape(RoundedRectangle(cornerRadius: TVTheme.posterRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: TVTheme.posterRadius, style: .continuous)
+                    .strokeBorder(TVTheme.textPrimary.opacity(focused ? 0.8 : 0), lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
             .overlay(alignment: .topLeading) { rankBadge }
             .overlay(alignment: .topTrailing) { cornerBadge }
             .overlay {
@@ -236,8 +240,10 @@ struct TVPosterCard: View {
                         ProgressView()
                     }
                     .clipShape(RoundedRectangle(cornerRadius: TVTheme.posterRadius, style: .continuous))
+                    .transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: isLoading)
     }
 
     /// 右上角角标：系列卡片显示「共 N 部」等；没有别的角标时显示总集数「80集」（redfruit 样式）。

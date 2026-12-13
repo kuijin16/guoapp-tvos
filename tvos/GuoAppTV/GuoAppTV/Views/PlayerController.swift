@@ -54,6 +54,7 @@ final class PlayerController: NSObject, ObservableObject {
     @Published var failedToken = 0
     /// 临时诊断面板内容：播放状态、音视频编码、硬解、解密、播放地址。
     @Published var debugInfo = ""
+    var showsDiagnostics = false
     /// 是否已暂停（播放控件显示暂停 / 播放图标、暂停时不自动隐藏控件）。
     @Published private(set) var isPaused = false
     /// 视频画面的像素尺寸（video-params/w、h）；推荐页 hero 按它选竖屏 / 横屏版式。
@@ -431,6 +432,9 @@ final class PlayerController: NSObject, ObservableObject {
             if eventId == MPV_EVENT_VIDEO_RECONFIG {
                 Task { @MainActor [weak self] in self?.videoReconfigured() }
             }
+            if eventId == MPV_EVENT_PLAYBACK_RESTART {
+                Task { @MainActor [weak self] in self?.refreshProgress() }
+            }
             if eventId == MPV_EVENT_END_FILE {
                 let endFile = event.pointee.data
                     .assumingMemoryBound(to: mpv_event_end_file.self).pointee
@@ -459,41 +463,36 @@ final class PlayerController: NSObject, ObservableObject {
 
     private func tick() {
         guard mpv != nil else { return }
-        let position = getDouble("time-pos")
-        let duration = getDouble("duration")
+        refreshProgress()
         let paused = getFlag("pause")
         if paused != isPaused { isPaused = paused }
-        let width = getInt64("video-params/w")
-        let height = getInt64("video-params/h")
-        if width > 0, height > 0 {
-            let size = CGSize(width: Double(width), height: Double(height))
-            if size != videoSize { videoSize = size }
-        }
-        progress = PlaybackProgress(
+        danmaku.tick(
+            positionMs: Int(progress.position * 1000),
+            durationMs: Int(max(0, progress.duration) * 1000)
+        )
+        if showsDiagnostics { updateDebugInfo(paused: paused) }
+    }
+
+    private func refreshProgress() {
+        guard mpv != nil else { return }
+        let position = getDouble("time-pos")
+        let duration = getDouble("duration")
+        let snapshot = PlaybackProgress(
             position: position.isFinite ? position : 0,
             duration: duration.isFinite ? duration : 0
         )
-        danmaku.tick(
-            positionMs: Int(position * 1000),
-            durationMs: (duration.isFinite && duration > 0) ? Int(duration * 1000) : 0
-        )
-        updateDebugInfo(position: position, duration: duration)
+        if snapshot != progress { progress = snapshot }
     }
 
     /// 每秒刷新诊断面板：状态、编码、硬解、解密、播放地址。
-    private func updateDebugInfo(position: Double, duration: Double) {
-        guard mpv != nil else {
-            debugInfo = "无播放器"
-            return
-        }
+    private func updateDebugInfo(paused: Bool) {
         var lines: [String] = []
-        let paused = getFlag("pause")
         let buffering = getFlag("paused-for-cache")
         let state = paused ? "已暂停" : (buffering ? "缓冲中" : "播放中")
         lines.append("状态: \(state)")
         lines.append("视频: \(getString("video-codec").orDash) 硬解: \(getString("hwdec-current").orDash)")
         lines.append("音频: \(getString("audio-codec").orDash)")
-        lines.append("进度: \(Int(position)) / \(Int(duration)) 秒")
+        lines.append("进度: \(Int(progress.position)) / \(Int(progress.duration)) 秒")
         lines.append("解密: \(hasDecryptionKey ? "有" : "无")")
         if let url = currentURL {
             lines.append("地址: \(url.host ?? "-")\(url.path)")
@@ -501,7 +500,8 @@ final class PlayerController: NSObject, ObservableObject {
         if !lastError.isEmpty {
             lines.append("错误: \(lastError)")
         }
-        debugInfo = lines.joined(separator: "\n")
+        let message = lines.joined(separator: "\n")
+        if message != debugInfo { debugInfo = message }
     }
 
     // MARK: - 后台 / 前台

@@ -30,7 +30,7 @@ final class PlayerControlsState: ObservableObject {
     private var hideTask: Task<Void, Never>?
 
     func show(autoHide: Bool) {
-        visible = true
+        if !visible { visible = true }
         hideTask?.cancel()
         hideTask = nil
         guard autoHide else { return }
@@ -44,7 +44,7 @@ final class PlayerControlsState: ObservableObject {
     func hide() {
         hideTask?.cancel()
         hideTask = nil
-        visible = false
+        if visible { visible = false }
     }
 }
 
@@ -138,6 +138,7 @@ struct PlayerControlsOverlay: View {
 private struct PlayerScrubber: View {
     let fraction: Double
     let focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -157,7 +158,7 @@ private struct PlayerScrubber: View {
             }
             .frame(height: barHeight)
             .frame(maxHeight: .infinity)
-            .animation(TVTheme.focusAnimation, value: focused)
+            .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
         }
         .frame(height: 30)
     }
@@ -169,6 +170,7 @@ private struct PlayerControlButton: View {
     let title: String
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -182,9 +184,9 @@ private struct PlayerControlButton: View {
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .scaleEffect(focused ? TVTheme.buttonScale : 1)
+        .scaleEffect(focused && !reduceMotion ? TVTheme.buttonScale : 1)
         .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: focused ? 20 : 0, y: focused ? 16 : 0)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 

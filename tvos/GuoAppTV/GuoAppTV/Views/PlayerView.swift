@@ -36,12 +36,12 @@ final class DanmakuOverlayView: UIView {
     func emit(texts: [String]) {
         guard bounds.width > 0, !texts.isEmpty else { return }
         layout.setLanes(Self.configuredMaxLines)
-        let comments = texts.map { text in
-            let measured = ceil((text as NSString).size(withAttributes: [.font: Self.font]).width)
-            return (text: text, width: Double(min(measured, Self.maxLabelWidth)))
-        }
         layout.screenWidth = Double(bounds.width)
-        show(layout.submit(comments, now: CACurrentMediaTime()))
+        let placements = layout.submit(texts, now: CACurrentMediaTime(), text: { $0 }) { text in
+            let measured = ceil((text as NSString).size(withAttributes: [.font: Self.font]).width)
+            return Double(min(measured, Self.maxLabelWidth))
+        }
+        show(placements)
     }
 
     private func show(_ placements: [DanmakuLayout.Placement]) {
@@ -116,7 +116,7 @@ final class DanmakuEngine {
     }
 
     func tick(positionMs: Int, durationMs: Int) {
-        guard let plan else { return }
+        guard scheduler.isEnabled, let plan else { return }
         // 窗口结束时间必须是本集总时长（与 iOS 一致），而不是固定 60 秒：
         // Go 核心要求 durationMs > startMs；之前传固定 60000，播到 60 秒后
         // 所有请求都被拒（且 try? 把错误吞了），弹幕就再也拉不到。
@@ -217,6 +217,7 @@ private struct PlayerScreen: View {
     @ObservedObject var controller: PlayerController
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: Store
     @AppStorage("playbackDiagnostics") private var diagnosticsEnabled = false
     @AppStorage("playbackSpeed") private var playbackSpeed = 1.0
@@ -260,6 +261,7 @@ private struct PlayerScreen: View {
                 if controller.progress.duration <= 0 && session.error == nil {
                     ProgressView()
                         .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
                 if controls.visible && session.error == nil {
                     PlayerControlsOverlay(
@@ -314,11 +316,14 @@ private struct PlayerScreen: View {
                 .background(TVTheme.background.ignoresSafeArea())
             } else if session.plan == nil {
                 TVLoadingView("正在解析播放地址…")
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
-        .animation(.easeInOut(duration: 0.25), value: controls.visible)
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: controls.visible)
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: session.plan == nil)
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: controller.progress.duration <= 0)
         .onPlayPauseCommand { togglePause() }
         .onExitCommand {
             // Menu：先收起控件，再按一次才退出播放。
@@ -332,6 +337,7 @@ private struct PlayerScreen: View {
             playerSheet(sheet)
         }
         .task {
+            controller.showsDiagnostics = diagnosticsEnabled
             session.onReachedEnd = { dismiss() }
             session.start()
             if Self.pinsControls { revealControls() }
@@ -357,6 +363,9 @@ private struct PlayerScreen: View {
             // 出错时收起控件（句柄由会话在出错时停掉）。
             guard value != nil else { return }
             controls.hide()
+        }
+        .onChange(of: diagnosticsEnabled) { enabled in
+            controller.showsDiagnostics = enabled
         }
         .onChange(of: playbackSpeed) { speed in
             controller.setSpeed(speed)

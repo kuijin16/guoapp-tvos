@@ -6,63 +6,70 @@ struct WatchHistoryView: View {
     @EnvironmentObject private var store: Store
     @StateObject private var launcher = PlaybackLauncher()
 
+    @State private var dramas: [WatchProgress] = []
+
     var body: some View {
-        let dramas = WatchHistory.dramas(
-            store.progress, dramaID: \.drama.id, position: \.position, updatedAt: \.updatedAt
-        )
-        Group {
-            if dramas.isEmpty {
-                TVStatusView(
-                    icon: "clock.arrow.circlepath",
-                    title: "还没有观看记录",
-                    message: "看过的短剧会出现在这里",
-                    expands: false
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, TVTheme.pageInset)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        header(count: dramas.count)
-                        LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
-                            ForEach(dramas, id: \.drama.id) { entry in
-                                TVPosterCard(
-                                    drama: entry.drama,
-                                    subtitle: caption(entry),
-                                    isLoading: launcher.loadingDramaID == entry.drama.id
-                                )
-                                .onPlayPauseCommand { launcher.play(entry.drama, store: store) }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        store.deleteHistory(for: entry.drama)
-                                    } label: {
-                                        Label("从观看记录中移除", systemImage: "trash")
-                                    }
+        history
+            .navigationDestination(for: Drama.self) { DetailView(drama: $0) }
+            .navigationDestination(for: ProducerRoute.self) { ProducerView(drama: $0.drama) }
+            .playbackLauncher(launcher)
+            .onAppear(perform: updateHistory)
+            .onChange(of: store.progress) { _ in updateHistory() }
+            .task {
+                // 开发验证用：-GUOAppPlayFirstHistory YES 直接续播第一部。
+                guard UserDefaults.standard.bool(forKey: "GUOAppPlayFirstHistory"),
+                      let first = currentHistory.first else { return }
+                launcher.play(first.drama, store: store)
+            }
+    }
+
+    @ViewBuilder
+    private var history: some View {
+        if dramas.isEmpty {
+            TVStatusView(
+                icon: "clock.arrow.circlepath",
+                title: "还没有观看记录",
+                message: "看过的短剧会出现在这里",
+                expands: false
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, TVTheme.pageInset)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    header(count: dramas.count)
+                    LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
+                        ForEach(dramas, id: \.drama.id) { entry in
+                            TVPosterCard(
+                                drama: entry.drama,
+                                subtitle: caption(entry),
+                                isLoading: launcher.loadingDramaID == entry.drama.id
+                            )
+                            .onPlayPauseCommand { launcher.play(entry.drama, store: store) }
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    store.deleteHistory(for: entry.drama)
+                                } label: {
+                                    Label("从观看记录中移除", systemImage: "trash")
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, 80)
-                    .padding(.vertical, 40)
                 }
+                .padding(.horizontal, 80)
+                .padding(.vertical, 40)
             }
         }
-        .navigationDestination(for: Drama.self) { drama in
-            DetailView(drama: drama)
-        }
-        .navigationDestination(for: ProducerRoute.self) { route in
-            ProducerView(drama: route.drama)
-        }
-        .playbackLauncher(launcher)
-        .task {
-            // 开发验证用：启动参数 -GUOAppPlayFirstHistory YES 直接续播观看记录里的第一部（只对这次启动有效）。
-            guard UserDefaults.standard.bool(forKey: "GUOAppPlayFirstHistory"),
-                  let first = WatchHistory.dramas(
-                      store.progress, dramaID: \.drama.id, position: \.position, updatedAt: \.updatedAt
-                  ).first
-            else { return }
-            launcher.play(first.drama, store: store)
-        }
+    }
+
+    private var currentHistory: [WatchProgress] {
+        WatchHistory.dramas(
+            store.progress, dramaID: \.drama.id, position: \.position, updatedAt: \.updatedAt
+        )
+    }
+
+    private func updateHistory() {
+        dramas = currentHistory
     }
 
     private func header(count: Int) -> some View {

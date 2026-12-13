@@ -64,7 +64,17 @@ enum CloudSyncState: Equatable {
 @MainActor
 final class Store: ObservableObject {
     @Published private(set) var follows: [FollowedDrama] = []
-    @Published private(set) var progress: [WatchProgress] = []
+    @Published private(set) var progress: [WatchProgress] = [] {
+        didSet {
+            latestByDrama.removeAll(keepingCapacity: true)
+            for entry in progress {
+                let id = entry.drama.id
+                if let current = latestByDrama[id], current.updatedAt >= entry.updatedAt { continue }
+                latestByDrama[id] = entry
+            }
+        }
+    }
+    private var latestByDrama: [String: WatchProgress] = [:]
     @Published var hongguoAccount: HongguoAccount?
     @Published var cloudSyncState: CloudSyncState = .idle
     @Published var lastCloudSyncAt: Date?
@@ -155,21 +165,13 @@ final class Store: ObservableObject {
 
     /// 某部剧的最新观看进度（任意分集）。
     func latestProgress(for dramaId: String) -> WatchProgress? {
-        progress.filter { $0.drama.id == dramaId }.max { $0.updatedAt < $1.updatedAt }
+        latestByDrama[dramaId]
     }
 
     /// 最近观看：每部剧只保留最新一条进度，按观看时间倒序。
     /// 与 iOS 端 history 行为一致（按 drama 去重、按 updatedAt 倒序）。
     var recentHistory: [WatchProgress] {
-        var latest: [String: WatchProgress] = [:]
-        for entry in progress {
-            if let old = latest[entry.drama.id] {
-                if entry.updatedAt > old.updatedAt { latest[entry.drama.id] = entry }
-            } else {
-                latest[entry.drama.id] = entry
-            }
-        }
-        return latest.values.sorted { $0.updatedAt > $1.updatedAt }
+        latestByDrama.values.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     func progress(for dramaId: String, episode: Int) -> WatchProgress? {

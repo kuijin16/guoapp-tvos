@@ -137,10 +137,10 @@ private struct SearchResultsView: View {
 
     /// 搜索结果：同一系列的各部合成一张卡片（「共 N 部」），其余单部剧原样显示。
     private var resultGrid: some View {
-        let entries = SeriesGrouping.group(model.results, title: \.title, source: \.source)
+        let entries = model.groupedResults
         return LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                switch entry {
+            ForEach(entries.indices, id: \.self) { index in
+                switch entries[index] {
                 case .single(let drama):
                     TVPosterCard(drama: drama, isLoading: launcher.loadingDramaID == drama.id, onSelect: { onOpen(drama) })
                         .onPlayPauseCommand { launcher.play(drama, store: store) }

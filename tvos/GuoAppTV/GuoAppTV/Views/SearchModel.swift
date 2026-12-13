@@ -6,7 +6,10 @@ import Foundation
 @MainActor
 final class SearchModel: ObservableObject {
     @Published private(set) var query = ""
-    @Published private(set) var results: [Drama] = []
+    @Published private(set) var results: [Drama] = [] {
+        didSet { groupedResults = SeriesGrouping.group(results, title: \.title, source: \.source) }
+    }
+    private(set) var groupedResults = SeriesGrouping.group([Drama](), title: \.title, source: \.source)
     /// 当前结果对应的关键词；nil 表示还没搜过（或已清空）。
     @Published private(set) var searchedQuery: String?
     @Published private(set) var loading = false

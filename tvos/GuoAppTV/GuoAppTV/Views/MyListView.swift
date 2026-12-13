@@ -71,10 +71,12 @@ private struct WatchDateSection: Identifiable {
 /// 追剧页：顶部集数筛选 + 按观看日期倒序分组的多列网格 + 我的追剧多列网格。
 struct MyListView: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var launcher = PlaybackLauncher()
     @State private var path: [Drama] = []
     @State private var openedFollowHook = false
     @State private var selectedFilter: EpisodeFilter = .ep2
+    @State private var allHistory: [CollapsedSeriesItem<WatchProgress>] = []
     @State private var filteredCount = 0
     @State private var dateSections: [WatchDateSection] = []
 
@@ -89,8 +91,8 @@ struct MyListView: View {
                 }
         }
         .playbackLauncher(launcher)
-        .onAppear(perform: updateHistorySections)
-        .onChange(of: store.progress) { _ in updateHistorySections() }
+        .onAppear(perform: rebuildHistory)
+        .onChange(of: store.progress) { _ in rebuildHistory() }
         .onChange(of: selectedFilter) { _ in updateHistorySections() }
         .task {
             // 开发验证用：启动参数 -GUOAppOpenFollow N 直接打开「我的追剧」第 N 部的详情（只对这次启动有效）。
@@ -116,7 +118,7 @@ struct MyListView: View {
             .padding(.horizontal, TVTheme.pageInset)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 40) {
+                LazyVStack(alignment: .leading, spacing: 40) {
                     watchHistorySection
                     followedSection
                 }
@@ -131,7 +133,7 @@ struct MyListView: View {
     @ViewBuilder
     private var watchHistorySection: some View {
         if !store.progress.isEmpty {
-            VStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: 28) {
                 shelfHeader("继续观看", hint: "按播放键或点按直接续播 · 长按查看详情或移除")
                 filterBar(resultCount: filteredCount)
                 if dateSections.isEmpty {
@@ -143,19 +145,25 @@ struct MyListView: View {
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
+                    .transition(.opacity)
                 } else {
                     ForEach(dateSections) { section in
                         dateSectionGrid(section)
                     }
                 }
             }
+            .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: dateSections.isEmpty)
         }
     }
 
-    private func updateHistorySections() {
-        let allHistory = SeriesGrouping.newestPartPerSeries(
+    private func rebuildHistory() {
+        allHistory = SeriesGrouping.newestPartPerSeries(
             store.recentHistory, title: \.drama.title, source: \.drama.source
         )
+        updateHistorySections()
+    }
+
+    private func updateHistorySections() {
         let filtered = allHistory.filter { selectedFilter.matches($0.item) }
         filteredCount = filtered.count
         dateSections = WatchDateSection.group(filtered)

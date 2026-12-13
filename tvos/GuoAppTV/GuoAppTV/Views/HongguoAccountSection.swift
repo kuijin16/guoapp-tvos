@@ -3,6 +3,8 @@ import SwiftUI
 /// 设置页「红果账号」区块：扫码登录、同步状态、切换账号、退出登录与过期提醒。
 struct HongguoAccountSection: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var manualSyncInFlight = false
     @State private var showLogin = false
     @State private var confirmLogout = false
 
@@ -68,9 +70,7 @@ struct HongguoAccountSection: View {
 
         accountHeaderRow(account)
         TVSettingDivider()
-        TVValueRow(title: "立即同步", value: syncStatusLabel) {
-            Task { await store.syncHongguoCloudHistory(force: true) }
-        }
+        syncRow
         TVSettingDivider()
         TVValueRow(title: "切换账号", value: "") {
             showLogin = true
@@ -83,6 +83,39 @@ struct HongguoAccountSection: View {
                 .font(.system(size: TVTheme.TextSize.body, weight: .medium))
                 .foregroundColor(TVTheme.accent)
         }
+    }
+
+    private var syncRow: some View {
+        let syncing = manualSyncInFlight || store.cloudSyncState == .syncing
+        return TVSettingRow {
+            guard !syncing else { return }
+            manualSyncInFlight = true
+            Task {
+                defer { manualSyncInFlight = false }
+                await store.syncHongguoCloudHistory(force: true)
+            }
+        } label: {
+            Text("立即同步")
+                .font(.system(size: TVTheme.TextSize.body, weight: .medium))
+            Spacer()
+            Text(syncing ? "正在同步…" : syncStatusLabel)
+                .font(.system(size: TVTheme.TextSize.body))
+                .foregroundColor(TVTheme.textSecondary)
+            ZStack {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
+                    .foregroundColor(TVTheme.textTertiary)
+                    .opacity(syncing ? 0 : 1)
+                if syncing {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: 28)
+        }
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: syncing)
     }
 
     private func accountHeaderRow(_ account: HongguoAccount) -> some View {

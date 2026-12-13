@@ -49,12 +49,13 @@ enum TVTheme {
         static let caption2: CGFloat = 23
     }
 
-    // 焦点动效：海报 / 卡片放大 10%、胶囊 10%、按钮 6%；0.18 秒缓出，不弹跳
+    // 焦点动效：海报 / 卡片放大 10%、胶囊 10%、按钮 6%；轻微回弹
     static let focusScale: CGFloat = 1.10     // 海报卡焦点放大
     static let chipScale: CGFloat = 1.10      // 小胶囊焦点放大
     static let buttonScale: CGFloat = 1.06    // 操作按钮焦点放大
     static let focusRing: CGFloat = 4         // 海报焦点白环宽度（画在海报外侧）
-    static let focusAnimation = Animation.easeOut(duration: 0.18)
+    static let focusAnimation = Animation.spring(response: 0.28, dampingFraction: 0.86)
+    static let feedbackAnimation = Animation.easeInOut(duration: 0.18)
     static let pressAnimation = Animation.easeOut(duration: 0.12)
 
     // 海报网格：大屏横向约每行 7 张，随屏宽自适应
@@ -87,16 +88,21 @@ func tvTimecode(_ seconds: Double) -> String {
 
 /// 按压反馈：遥控器确认瞬间轻微下压。
 struct TVPressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(TVTheme.pressAnimation, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(reduceMotion ? nil : TVTheme.pressAnimation, value: configuration.isPressed)
     }
 }
 
 /// 统一焦点视觉：放大 + 海报外侧白环 + 抬升投影（白环随内容一起放大）。
 /// 描边可关闭（自带描边逻辑的组件，如选集按钮）。
 private struct TVFocusEffect: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var focused: Bool
     var scale: CGFloat
     var cornerRadius: CGFloat
@@ -110,9 +116,9 @@ private struct TVFocusEffect: ViewModifier {
                     .padding(-TVTheme.focusRing)
                     .opacity(focused && stroke ? 1 : 0)
             )
-            .scaleEffect(focused ? scale : 1)
+            .scaleEffect(focused && !reduceMotion ? scale : 1)
             .shadow(color: .black.opacity(focused ? 0.7 : 0), radius: focused ? 25 : 0, y: focused ? 24 : 0)
-            .animation(TVTheme.focusAnimation, value: focused)
+            .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 
@@ -139,6 +145,7 @@ struct TVChip: View {
     var compact = false
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -149,13 +156,19 @@ struct TVChip: View {
                 .padding(.vertical, compact ? 8 : 12)
                 .foregroundColor(foregroundColor)
                 .background(Capsule().fill(backgroundColor))
-                .overlay(Capsule().strokeBorder(.clear, lineWidth: 0))
+                .overlay {
+                    Capsule().strokeBorder(
+                        TVTheme.textPrimary.opacity(isSelected && !focused ? 0.42 : 0),
+                        lineWidth: 2
+                    )
+                }
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .scaleEffect(focused ? TVTheme.chipScale : 1)
+        .scaleEffect(focused && !reduceMotion ? TVTheme.chipScale : 1)
         .zIndex(focused ? 1 : 0)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: isSelected)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 
     private var backgroundColor: Color {
@@ -181,6 +194,7 @@ struct TVPrimaryButton: View {
     var isLoading = false
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -202,9 +216,9 @@ struct TVPrimaryButton: View {
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .scaleEffect(focused ? TVTheme.buttonScale : 1)
+        .scaleEffect(focused && !reduceMotion ? TVTheme.buttonScale : 1)
         .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: focused ? 20 : 0, y: focused ? 16 : 0)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 
@@ -214,6 +228,7 @@ struct TVSecondaryButton: View {
     var icon: String? = nil
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -233,9 +248,9 @@ struct TVSecondaryButton: View {
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .scaleEffect(focused ? TVTheme.buttonScale : 1)
+        .scaleEffect(focused && !reduceMotion ? TVTheme.buttonScale : 1)
         .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: focused ? 20 : 0, y: focused ? 16 : 0)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 
@@ -247,6 +262,7 @@ struct TVSecondaryLink<Value: Hashable>: View {
     var icon: String? = nil
     let value: Value
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -267,8 +283,8 @@ struct TVSecondaryLink<Value: Hashable>: View {
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .scaleEffect(focused ? 1.05 : 1)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .scaleEffect(focused && !reduceMotion ? 1.05 : 1)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 
@@ -486,6 +502,7 @@ struct TVSettingRow<Label: View>: View {
     let action: () -> Void
     @ViewBuilder var label: () -> Label
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -504,7 +521,7 @@ struct TVSettingRow<Label: View>: View {
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)
-        .animation(TVTheme.focusAnimation, value: focused)
+        .animation(reduceMotion ? nil : TVTheme.focusAnimation, value: focused)
     }
 }
 
