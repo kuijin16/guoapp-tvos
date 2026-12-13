@@ -30,7 +30,7 @@ struct SettingsView: View {
     /// 清晰度选项：与 iOS 端一致，0 = 自动 · 优先高清。
     private static let qualityOptions = [0, 1080, 720, 480]
     /// 倍速选项：与 iOS 端 playbackSpeeds 一致。
-    private static let speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+    private static let speedOptions = [0.5, 0.75, 1.0, 1.1, 1.25, 1.5, 2.0, 3.0]
     /// 弹幕最大显示行数挡位。
     private static let danmakuLineOptions = [1, 2, 3, 4, 6]
 

@@ -234,7 +234,7 @@ private struct PlayerScreen: View {
     private static let pinsControls = UserDefaults.standard.bool(forKey: "GUOAppShowControls")
 
     /// 倍速档位：与设置页 speedOptions 一致，改动时两边同步。
-    private static let speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+    private static let speedOptions = [0.5, 0.75, 1.0, 1.1, 1.25, 1.5, 2.0, 3.0]
 
     private var drama: Drama { session.drama }
     private var episodes: [Episode] { session.episodes }
