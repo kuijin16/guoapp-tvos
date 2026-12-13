@@ -75,6 +75,8 @@ struct MyListView: View {
     @State private var path: [Drama] = []
     @State private var openedFollowHook = false
     @State private var selectedFilter: EpisodeFilter = .ep2
+    @State private var filteredCount = 0
+    @State private var dateSections: [WatchDateSection] = []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -87,6 +89,9 @@ struct MyListView: View {
                 }
         }
         .playbackLauncher(launcher)
+        .onAppear(perform: updateHistorySections)
+        .onChange(of: store.progress) { _ in updateHistorySections() }
+        .onChange(of: selectedFilter) { _ in updateHistorySections() }
         .task {
             // 开发验证用：启动参数 -GUOAppOpenFollow N 直接打开「我的追剧」第 N 部的详情（只对这次启动有效）。
             if !openedFollowHook,
@@ -100,7 +105,7 @@ struct MyListView: View {
 
     @ViewBuilder
     private var content: some View {
-        if store.recentHistory.isEmpty && store.follows.isEmpty {
+        if store.progress.isEmpty && store.follows.isEmpty {
             TVStatusView(
                 icon: "heart.text.square",
                 title: "还没有追剧",
@@ -125,17 +130,11 @@ struct MyListView: View {
 
     @ViewBuilder
     private var watchHistorySection: some View {
-        // 同一系列只留最新看的那一部（第二部看到一半就不再单独列第一部）。
-        let allHistory = SeriesGrouping.newestPartPerSeries(
-            store.recentHistory, title: \.drama.title, source: \.drama.source
-        )
-        if !allHistory.isEmpty {
-            let filtered = allHistory.filter { selectedFilter.matches($0.item) }
-            let sections = WatchDateSection.group(filtered)
+        if !store.progress.isEmpty {
             VStack(alignment: .leading, spacing: 28) {
                 shelfHeader("继续观看", hint: "按播放键或点按直接续播 · 长按查看详情或移除")
-                filterBar(resultCount: filtered.count)
-                if sections.isEmpty {
+                filterBar(resultCount: filteredCount)
+                if dateSections.isEmpty {
                     TVStatusView(
                         icon: "film.stack",
                         title: "没有符合条件的观看记录",
@@ -145,12 +144,21 @@ struct MyListView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
                 } else {
-                    ForEach(sections) { section in
+                    ForEach(dateSections) { section in
                         dateSectionGrid(section)
                     }
                 }
             }
         }
+    }
+
+    private func updateHistorySections() {
+        let allHistory = SeriesGrouping.newestPartPerSeries(
+            store.recentHistory, title: \.drama.title, source: \.drama.source
+        )
+        let filtered = allHistory.filter { selectedFilter.matches($0.item) }
+        filteredCount = filtered.count
+        dateSections = WatchDateSection.group(filtered)
     }
 
     private func filterBar(resultCount: Int) -> some View {

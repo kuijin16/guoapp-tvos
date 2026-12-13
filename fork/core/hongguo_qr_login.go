@@ -28,6 +28,7 @@ var hgLoginCookieNames = []string{
 }
 
 type hgQrSession struct {
+	mu        sync.Mutex
 	jar       *cookiejar.Jar
 	csrfToken string
 	ttToken   string
@@ -76,6 +77,11 @@ func (downloader *Downloader) hongguoQrPoll(ctx context.Context, token string) (
 	}
 	sess := hgLoadQrSession(token)
 	if sess == nil {
+		return map[string]any{"status": "expired"}, nil
+	}
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if !hgQrSessionExists(token, sess) {
 		return map[string]any{"status": "expired"}, nil
 	}
 	endpoint := hgWebBase + "/passport/web/check_qrconnect/?next=" + url.QueryEscape(hgWebBase+"/") + "&token=" + url.QueryEscape(token) + "&" + hgQrCommonArgs
@@ -260,7 +266,18 @@ func hgSaveQrSession(token string, sess *hgQrSession) {
 func hgLoadQrSession(token string) *hgQrSession {
 	hgQrStore.Lock()
 	defer hgQrStore.Unlock()
-	return hgQrStore.sessions[token]
+	sess := hgQrStore.sessions[token]
+	if sess != nil && time.Since(sess.createdAt) > 10*time.Minute {
+		delete(hgQrStore.sessions, token)
+		return nil
+	}
+	return sess
+}
+
+func hgQrSessionExists(token string, sess *hgQrSession) bool {
+	hgQrStore.Lock()
+	defer hgQrStore.Unlock()
+	return hgQrStore.sessions[token] == sess && time.Since(sess.createdAt) <= 10*time.Minute
 }
 
 func hgDeleteQrSession(token string) {

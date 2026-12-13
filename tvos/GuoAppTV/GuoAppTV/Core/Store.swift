@@ -71,6 +71,9 @@ final class Store: ObservableObject {
     @Published var lastCloudSyncCount: Int?
     @Published var authExpired = false
 
+    var accountGeneration = 0
+    var accountSyncTask: Task<Void, Never>?
+
     private let file: URL
 
     init() {

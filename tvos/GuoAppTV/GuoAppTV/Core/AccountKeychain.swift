@@ -81,16 +81,21 @@ enum AccountKeychain {
         return try? JSONDecoder().decode(HongguoAccount.self, from: data)
     }
 
-    static func save(_ account: HongguoAccount) {
-        guard let data = try? JSONEncoder().encode(account) else { return }
-        SecItemDelete(baseQuery as CFDictionary)
+    static func save(_ account: HongguoAccount) -> Bool {
+        guard let data = try? JSONEncoder().encode(account) else { return false }
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+        ]
+        let status = SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
         var query = baseQuery
-        query[kSecValueData as String] = data
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(query as CFDictionary, nil)
+        query.merge(attributes) { _, new in new }
+        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
-    static func clear() {
-        SecItemDelete(baseQuery as CFDictionary)
+    static func clear() -> Bool {
+        let status = SecItemDelete(baseQuery as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }

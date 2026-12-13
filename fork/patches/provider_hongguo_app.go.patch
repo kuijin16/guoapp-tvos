@@ -1,8 +1,7 @@
 diff --git a/native/core/provider_hongguo_app.go b/native/core/provider_hongguo_app.go
-index cb0fac2..fdc6ded 100644
 --- a/native/core/provider_hongguo_app.go
 +++ b/native/core/provider_hongguo_app.go
-@@ -17,7 +17,10 @@ import (
+@@ -17,7 +17,12 @@
  
  const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
  
@@ -10,11 +9,13 @@ index cb0fac2..fdc6ded 100644
 +const hongguoAppVersionCode = "74532"
 +const hongguoAppVersionName = "7.4.5.32"
 +
++type hongguoAccountRequestKey struct{}
++
 +const hongguoAppUserAgent = "com.phoenix.read/" + hongguoAppVersionCode + " (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
  
  type hongguoCatalogCursor struct {
  	Offset        int       `json:"offset"`
-@@ -47,6 +50,7 @@ type hongguoAppClient struct {
+@@ -47,6 +52,7 @@
  	registerPausedUntil time.Time
  	registerPauseErr    error
  	baseURL             string
@@ -22,7 +23,7 @@ index cb0fac2..fdc6ded 100644
  	state               hongguoCatalogState
  	details             map[string]hongguoDetailEntry
  	pending             map[string]*hongguoDetailCall
-@@ -63,7 +67,8 @@ type hongguoAppClient struct {
+@@ -63,7 +69,8 @@
  func (downloader *Downloader) hongguoClient() *hongguoAppClient {
  	downloader.hongguoOnce.Do(func() {
  		downloader.hongguo = &hongguoAppClient{
@@ -32,7 +33,7 @@ index cb0fac2..fdc6ded 100644
  			state: hongguoCatalogState{Version: 1, DeviceID: newHongguoDeviceID(), InstallID: newHongguoDeviceID(),
  				HelperDeviceID: newHongguoDeviceID(), HelperInstallID: newHongguoDeviceID(), Feeds: map[string]hongguoCatalogCursor{}},
  			details: map[string]hongguoDetailEntry{}, pending: map[string]*hongguoDetailCall{},
-@@ -143,8 +148,8 @@ func hongguoCatalogHasMore(state *hongguoCatalogState) bool {
+@@ -143,8 +150,8 @@
  
  func hongguoAppQuery(deviceID, installID string) url.Values {
  	return url.Values{
@@ -43,19 +44,24 @@ index cb0fac2..fdc6ded 100644
  		"device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"}, "device_type": {"25053RT47C"},
  		"device_brand": {"Redmi"}, "language": {"zh"}, "os_api": {"36"}, "os_version": {"16"},
  		"resolution": {"1280*2772"}, "dpi": {"520"}, "ac": {"wifi"}, "device_id": {deviceID}, "iid": {installID},
-@@ -170,6 +175,11 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
+@@ -170,6 +177,16 @@
  		}
  		ctx = context.WithValue(ctx, requestLaneKey{}, "hongguo-helper")
  	}
-+	acct, hasAcct := hgGetActiveAccount()
-+	if hasAcct {
-+		deviceID = firstNonEmpty(acct.DeviceID, deviceID)
-+		installID = firstNonEmpty(acct.InstallID, installID)
++	useAccount, _ := ctx.Value(hongguoAccountRequestKey{}).(bool)
++	acct, hasAcct := nativeInput{}, false
++	if useAccount && !helper {
++		acct, hasAcct = hgGetActiveAccount()
++		if hasAcct && acct.Cookie != "" && acct.DeviceID != "" && acct.InstallID != "" {
++			deviceID, installID = acct.DeviceID, acct.InstallID
++		} else {
++			hasAcct = false
++		}
 +	}
  	query := hongguoAppQuery(deviceID, installID)
  	for key, values := range extra {
  		query[key] = append([]string(nil), values...)
-@@ -207,6 +217,14 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
+@@ -207,6 +224,14 @@
  		request.Header.Set("Accept", "application/json")
  		request.Header.Set("X-XS-From-Web", "0")
  		request.Header.Set("Sdk-Version", "2")
@@ -70,3 +76,47 @@ index cb0fac2..fdc6ded 100644
  		var commentNonce hongguoCommentNonce
  		if comment {
  			commentNonce, err = newHongguoCommentNonce()
+@@ -240,10 +265,19 @@
+ 		content, readErr := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
+ 		response.Body.Close()
+ 		if readErr != nil {
++			if useAccount && hasAcct && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden) {
++				response.Body.Close()
++				hgClearActiveAccount(acct)
++				return downloader.hongguoAppRequest(context.WithValue(ctx, hongguoAccountRequestKey{}, false), method, path, extra, payload)
++			}
+ 			lastErr = readErr
+ 			continue
+ 		}
+ 		if response.StatusCode != http.StatusOK {
++			if useAccount && hasAcct && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden) {
++				hgClearActiveAccount(acct)
++				return downloader.hongguoAppRequest(context.WithValue(ctx, hongguoAccountRequestKey{}, false), method, path, extra, payload)
++			}
+ 			lastErr = fmt.Errorf("红果 App 接口 HTTP %d", response.StatusCode)
+ 			if response.StatusCode >= 400 && response.StatusCode < 500 {
+ 				return nil, lastErr
+@@ -252,6 +286,12 @@
+ 		}
+ 		if len(content) == 0 {
+ 			lastErr = errors.New("红果 App 接口未返回有效数据")
++			if hasAcct {
++				acct, hasAcct = nativeInput{}, false
++				deviceID, installID, _ = client.device(helper)
++				query.Set("device_id", deviceID)
++				query.Set("iid", installID)
++			}
+ 			if signed && rotations < hongguoDeviceRotations {
+ 				if registerErr = downloader.ensureHongguoDevice(ctx, helper, deviceID); registerErr == nil {
+ 					rotations++
+@@ -276,6 +316,10 @@
+ 			return nil, errors.New("红果 App 接口返回格式异常")
+ 		}
+ 		code := firstNonEmpty(mapString(result, "code", "Code", "status_code"), mapString(nestedMap(result, "BaseResp"), "StatusCode"))
++		if useAccount && hasAcct && isHongguoAuthFailure(code, result) {
++			hgClearActiveAccount(acct)
++			return downloader.hongguoAppRequest(context.WithValue(ctx, hongguoAccountRequestKey{}, false), method, path, extra, payload)
++		}
+ 		if code != "" && code != "0" {
+ 			return nil, fmt.Errorf("红果 App 接口暂不可用（%s）", truncate(code, 20))
+ 		}

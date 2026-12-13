@@ -2,11 +2,18 @@ import Foundation
 
 extension Store {
     func syncHongguoAccountToCore() async {
-        try? await CoreClient.shared.setAccount(hongguoAccount)
+        let previous = accountSyncTask
+        let task = Task {
+            await previous?.value
+            try? await CoreClient.shared.setAccount(hongguoAccount)
+        }
+        accountSyncTask = task
+        await task.value
     }
 
     func completeHongguoLogin(_ account: HongguoAccount) {
-        AccountKeychain.save(account)
+        guard AccountKeychain.save(account) else { return }
+        accountGeneration += 1
         hongguoAccount = account
         authExpired = false
         cloudSyncState = .idle
@@ -19,7 +26,8 @@ extension Store {
     }
 
     func logoutHongguo() {
-        AccountKeychain.clear()
+        guard AccountKeychain.clear() else { return }
+        accountGeneration += 1
         hongguoAccount = nil
         authExpired = false
         cloudSyncState = .idle
@@ -33,7 +41,9 @@ extension Store {
 
     func syncHongguoCloudHistory(force: Bool = false) async {
         guard let account = hongguoAccount else { return }
+        let gen = accountGeneration
         await syncHongguoAccountToCore()
+        guard gen == accountGeneration else { return }
         guard cloudSyncState != .syncing else { return }
         if !force, let last = lastCloudSyncAt, Date().timeIntervalSince(last) < 30 {
             return
@@ -41,12 +51,14 @@ extension Store {
         cloudSyncState = .syncing
         do {
             let items = try await CoreClient.shared.hongguoCloudHistory(account: account)
+            guard gen == accountGeneration else { return }
             mergeCloudHistory(items)
             authExpired = false
             lastCloudSyncAt = Date()
             lastCloudSyncCount = items.count
             cloudSyncState = .idle
         } catch {
+            guard gen == accountGeneration else { return }
             if (error as? CoreError)?.code == "AUTH_EXPIRED" {
                 authExpired = true
                 cloudSyncState = .error("登录已过期，请重新扫码")
@@ -64,6 +76,7 @@ extension Store {
         episodeCount: Int
     ) {
         guard let account = hongguoAccount, !authExpired, drama.source == "hongguo" else { return }
+        let gen = accountGeneration
         let bookId = Self.hongguoBookId(for: drama)
         guard !bookId.isEmpty else { return }
         let vid = (episode.requestJSON()["vid"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? episode.id
@@ -82,7 +95,9 @@ extension Store {
                     durationMs: durationMs,
                     episodeCount: count
                 )
+                guard gen == self.accountGeneration else { return }
             } catch {
+                guard gen == self.accountGeneration else { return }
                 if (error as? CoreError)?.code == "AUTH_EXPIRED" {
                     self.authExpired = true
                 }
@@ -111,20 +126,24 @@ extension Store {
 
     private func mergedEntry(for item: HongguoCloudHistoryItem, in entries: [WatchProgress]) -> WatchProgress? {
         let dramaId = "hongguo:\(item.bookId)"
-        let localBest = entries.filter { $0.drama.id == dramaId }.max { $0.updatedAt < $1.updatedAt }
+        let localEntries = entries.filter { $0.drama.id == dramaId }
+        let localDrama = localEntries.first?.drama
+        let localEpisode = localEntries.first { $0.episode == item.episodeIndex }
+        guard item.updatedAtMs > 0 || localEpisode == nil else {
+            return nil
+        }
         let cloudDate = item.updatedAtMs > 0
             ? Date(timeIntervalSince1970: Double(item.updatedAtMs) / 1000.0)
-            : Date()
+            : Date(timeIntervalSince1970: 0)
         let cloudPosition = Double(item.positionMs) / 1000.0
 
-        if let localBest, !shouldCloudWin(item: item, cloudDate: cloudDate, cloudPosition: cloudPosition, local: localBest) {
+        if let localEpisode,
+           !shouldCloudWin(item: item, cloudDate: cloudDate, cloudPosition: cloudPosition, local: localEpisode) {
             return nil
         }
 
-        let drama = mergedDrama(for: item, dramaId: dramaId, existing: localBest?.drama)
-        let effectiveDate = localBest.map {
-            item.episodeIndex > $0.episode ? max(cloudDate, $0.updatedAt.addingTimeInterval(0.001)) : cloudDate
-        } ?? cloudDate
+        let drama = mergedDrama(for: item, dramaId: dramaId, existing: localDrama)
+        let effectiveDate = cloudDate
 
         return WatchProgress(
             drama: drama,
@@ -142,14 +161,11 @@ extension Store {
         cloudPosition: Double,
         local: WatchProgress
     ) -> Bool {
-        if item.episodeIndex != local.episode {
-            return item.episodeIndex > local.episode
-        }
         let delta = cloudDate.timeIntervalSince(local.updatedAt)
         if abs(delta) >= 1 {
             return delta > 0
         }
-        return cloudPosition > local.position
+        return item.episodeIndex == local.episode && cloudPosition > local.position
     }
 
     private func mergedDrama(for item: HongguoCloudHistoryItem, dramaId: String, existing: Drama?) -> Drama {

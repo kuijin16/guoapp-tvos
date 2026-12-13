@@ -131,6 +131,7 @@ struct HongguoLoginView: View {
         qrImage = nil
         do {
             let session = try await CoreClient.shared.hongguoQrStart()
+            guard !Task.isCancelled else { return }
             guard let image = Self.decodeQRImage(session.qrcodeBase64) else {
                 phase = .failed("二维码数据无效，请刷新重试")
                 return
@@ -141,6 +142,7 @@ struct HongguoLoginView: View {
         } catch is CancellationError {
             return
         } catch {
+            guard !Task.isCancelled else { return }
             phase = .failed(error.localizedDescription)
         }
     }
@@ -149,7 +151,9 @@ struct HongguoLoginView: View {
         while !Task.isCancelled {
             do {
                 try await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
                 let result = try await CoreClient.shared.hongguoQrPoll(token: token)
+                guard !Task.isCancelled else { return }
                 switch result.status {
                 case .pending:
                     phase = .pending
@@ -169,12 +173,14 @@ struct HongguoLoginView: View {
                     store.completeHongguoLogin(account)
                     phase = .confirmed
                     try? await Task.sleep(for: .milliseconds(800))
-                    if !Task.isCancelled { dismiss() }
+                    guard !Task.isCancelled else { return }
+                    dismiss()
                     return
                 }
             } catch is CancellationError {
                 return
             } catch {
+                guard !Task.isCancelled else { return }
                 phase = .failed(error.localizedDescription)
                 return
             }

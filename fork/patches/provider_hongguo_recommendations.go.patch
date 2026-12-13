@@ -1,0 +1,12 @@
+diff --git a/native/core/provider_hongguo_recommendations.go b/native/core/provider_hongguo_recommendations.go
+--- a/native/core/provider_hongguo_recommendations.go
++++ b/native/core/provider_hongguo_recommendations.go
+@@ -170,6 +170,7 @@ func (downloader *Downloader) fetchHongguoFeedRecommendations(ctx context.Context, query hongguoRecommendationQuery, tabType, bottomTab string) (hongguoRecommendationPage, error) {
+ 	seen := make(map[string]bool, len(query.Seen))
+ 	for _, id := range query.Seen {
+ 		seen[strings.TrimPrefix(id, "hongguo:")] = true
+ 	}
++	ctx = context.WithValue(ctx, hongguoAccountRequestKey{}, true)
+ 	page := hongguoRecommendationPage{Dramas: []Drama{}, NextOffset: query.Offset, SessionID: query.SessionID, CellID: query.CellID, ShowType: query.ShowType, HasMore: true}
+ 	validRows := 0
+ 	for attempt := 0; attempt < 3 && len(page.Dramas) == 0 && page.HasMore; attempt++ {
