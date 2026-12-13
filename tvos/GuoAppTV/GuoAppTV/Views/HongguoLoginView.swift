@@ -20,53 +20,55 @@ struct HongguoLoginView: View {
     }
 
     var body: some View {
-        VStack(spacing: 32) {
-            header
+        HStack(spacing: 88) {
             qrBox
-            statusView
-            actions
+            VStack(alignment: .leading, spacing: 36) {
+                header
+                statusView
+                actions
+            }
+            .frame(maxWidth: 640, alignment: .leading)
         }
-        .padding(48)
-        .frame(width: 680)
-        .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(TVTheme.background)
-        )
+        .padding(.horizontal, 96)
+        .padding(.vertical, 64)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(TVTheme.background.ignoresSafeArea())
         .task(id: refreshTrigger) {
             await runLoginFlow()
         }
     }
 
     private var header: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             Text("扫码登录红果")
-                .font(.system(size: TVTheme.TextSize.headline, weight: .bold))
+                .font(.system(size: 56, weight: .bold))
                 .foregroundColor(TVTheme.textPrimary)
             Text("登录后自动同步手机端观看记录与进度")
-                .font(.system(size: TVTheme.TextSize.caption))
+                .font(.system(size: TVTheme.TextSize.body))
                 .foregroundColor(TVTheme.textSecondary)
         }
     }
 
     private var qrBox: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 36, style: .continuous)
                 .fill(Color.white)
-                .frame(width: 320, height: 320)
+                .frame(width: 760, height: 760)
             if let qrImage {
                 Image(uiImage: qrImage)
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 272, height: 272)
+                    .frame(width: 680, height: 680)
                     .opacity(isDimmed ? 0.25 : 1)
             } else if case .loading = phase {
                 ProgressView()
+                    .scaleEffect(1.8)
                     .tint(TVTheme.ink)
             }
             if case .confirmed = phase {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 72))
+                    .font(.system(size: 140))
                     .foregroundColor(.green)
             }
         }
@@ -74,9 +76,9 @@ struct HongguoLoginView: View {
 
     private var statusView: some View {
         Text(statusText)
-            .font(.system(size: TVTheme.TextSize.body, weight: .medium))
+            .font(.system(size: 36, weight: .semibold))
             .foregroundColor(statusColor)
-            .multilineTextAlignment(.center)
+            .multilineTextAlignment(.leading)
     }
 
     private var actions: some View {

@@ -14,7 +14,7 @@ struct HongguoAccountSection: View {
                 loggedOutContent
             }
         }
-        .sheet(isPresented: $showLogin) {
+        .fullScreenCover(isPresented: $showLogin) {
             HongguoLoginView()
         }
         .confirmationDialog("退出红果账号？", isPresented: $confirmLogout, titleVisibility: .visible) {
