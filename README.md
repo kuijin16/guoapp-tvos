@@ -1,153 +1,72 @@
-# 红果 tvOS（Apple TV）
+# 红果短剧 Apple TV 版（真果鉴 / 火龙果短剧 增强版）
 
-火龙果短剧 / 真果鉴的 Apple TV 原生应用：SwiftUI 界面 + Go 核心 + MPVKit（libmpv）播放。
+基于 SwiftUI + Go 核心 + MPVKit（libmpv）的 Apple TV（tvOS）原生短剧客户端，支持红果短剧及全站源播放。
 
-![Description](Screenshot.jpg)
+本仓库在 [`lukaschan/guoapp-tvos`](https://github.com/lukaschan/guoapp-tvos) 基础上做了面向客厅大屏与跨端追剧的深度增强，核心解决**「手机红果看了什么，回家打开 Apple TV 直接接着看」**的问题。
 
-> 与上游的关系：本仓是独立仓库，是上游 [Xanerix/guoapp](https://github.com/Xanerix/guoapp)
-> 的 tvOS 版（独立 SwiftUI 应用），与主仓库只共享 Go 核心与 `DuanjuRequest` JSON 协议；
-> 上游维护者建议拆独立仓（见 [Issue #13](https://github.com/Xanerix/guoapp/issues/13)），
-> 本仓即按该建议拆出。上游的 Flutter 应用仍在原仓库维护。
+---
 
-## 功能
+## 上游项目与致谢
 
-推荐（整屏 hero 播放推荐流）、浏览（剧场）、搜索、详情、分段选集、追剧（继续观看 + 我的追剧）、观看进度、同名剧分部归组（系列）、弹幕、播完自动连播下一集、红果榜单。
-> - 清晰度在设置中调整，下次打开剧集生效；
-> - 播放时点按（暂停）或按 ↑ ↓ 调出播放控件：进度条与剩余时间、倍速、选集；
->   ← → 快退 / 快进 10 秒；Menu 先收起控件，再按一次退出播放。倍速会记住。
-> - 任意海报或「继续观看」卡片上按遥控器「播放/暂停」键：直接播放（有记录则续播到那一集那一秒）。
-> - 「继续观看」卡片长按：查看详情 / 从观看记录中移除；「我的」里可清除全部观看记录（追剧不受影响）。
-> - 同一部剧的第 N 部 / 季：搜索结果合成一张卡片，详情页下方「本系列」列出各部，看完可直接「观看下一部」。
-> - 「推荐」（默认页）：整屏播放推荐流里的剧（有声），左侧信息栏 + 底部「接下来」；在「接下来」的海报上停留 1 秒
->   先预览，按下才切换；播放键（焦点在标签栏时也行）或「暂停 / 继续」按钮暂停；「全屏观看」从当前这集当前位置接着播。
->   在推荐页里要连续看满 30 秒才记入观看记录；离开本页即停止，回来按观看记录重新起播。
->   推荐页不拦屏保：按电视设置的时间出现屏保，hero 随之暂停。
-> - 「搜索」：tvOS 原生搜索界面，键盘在上、结果在下，停止输入 0.6 秒即出结果，联想词选中即搜；
->   还没输入时显示「大家都在看」（推荐流前 14 部），结果上方「找到 N 部短剧」。
-> - 加载时各页显示形状相同的骨架（扫光，开了「减弱动态效果」时静止）；出错时「出了点问题」+ 重试，
->   网络问题提示「网络连接失败，请检查网络后重试」。
-> - 海报焦点停住时预先加载后面几张封面与这部剧的详情，进详情页几乎即开；封面按显示尺寸缩小解码，内存有上限。
-> - 看完的剧用播放键或在推荐页里播，从第 1 集开头（与详情页「重新观看」一致）。
-> - 启动即有内容：推荐页先显示核心存着的推荐（hero 马上开始），新推荐在后台取回后接到正在播的这部后面；
->   剧场先显示上次的榜单第 1 页（或核心缓存的片库），「大家都在看」同样立刻显示。
-> - 追剧更新：后台检查追的剧（启动后与回到前台时，每部 6 小时最多一次），有新集时海报与继续观看卡片上显示
->   「更新至 N 集」，打开或播放后消失；「我的」里可「检查追剧更新」。
-> - 详情页补全评分、上线月份与热度；弹幕恢复（全屏播放，「我的」里开关）。
-> - 「我的」：应用与核心版本、观看统计（在追 / 看过的剧 / 看完的集 / 累计观看）、进入推荐页自动播放开关、已用空间。
-> - 与核心的请求分两条通道：播放类一个一个来，其余最多 4 个并行（封面更快）；搜索、联想词连续输入时旧的请求被取消。
-> - 「剧场」：顶部「今日主推」（立即观看 / 详情），海报右上角显示总集数；换分类时网格变暗并在分类行下转圈。
-> - 看完且没有下一部的剧，详情页主按钮为「重新观看」（从第 1 集开头）。
+本项目遵循 **GNU GPLv3** 协议开源，严格保留上游架构与署名：
 
-**未移植**：下载、局域网互联。
+- **tvOS 原生客户端上游**：[`lukaschan/guoapp-tvos`](https://github.com/lukaschan/guoapp-tvos) — 提供 SwiftUI 界面、MPVKit（libmpv）CENC 加密解密播放、`fork/` 覆盖层与 tvOS 构建脚本。
+- **Go 核心上游（Submodule）**：[`Xanerix/guoapp`](https://github.com/Xanerix/guoapp)（`upstream/native/`）— 提供多站源解析与 `DuanjuRequest` JSON 协议核心。
+- **红果云端协议参考**：[`jycao2/hongguoTV`](https://github.com/jycao2/hongguoTV) 与 [`jiabenguiyin/hongguo-watch`](https://github.com/jiabenguiyin/hongguo-watch) — 参考了红果 Web Passport 扫码登录与云端观看历史/进度接口设计。
 
-两个版本功能相同，区别只在站源范围：
+---
 
-- 火龙果短剧（hongguojian）：仅红果站源
-- 真果鉴（zhenguojian）：全部站源
+## 相比上游的重点改进
 
-## 与上游共享的部分
+### 1. 手机 ↔ 电视观看历史双向同步（一次扫码长期登录）
+- **客厅沙发全屏扫码**：全屏左右分栏 + `680×680` 超大高清二维码，3~5 米外沙发上直接扫码；二维码过期或失败时自动将焦点移至「刷新二维码」并叠加遮罩防误扫。
+- **一次扫码长期在线**：登录 Cookie、`X-Tt-Token` 与独立绑定设备信息存入 tvOS **Keychain**（避开 Caches 被系统清理），重启或覆盖安装不掉线；设置页提供「立即同步」「切换账号」「退出登录」（退出保留本机记录）。
+- **防串号与可靠合并**：引入会话代际号防切换/退出后旧请求污染；同时拉取 `read_progress/list/v1/` 与 `read_history/list/v1/` 合并去重，按真实观看时间戳合并防重看倒退；切集与退出播放时异步回传进度（单剧 60 秒限频 + `101144` 24 小时静默熔断）。
 
-- **Go 核心**：`upstream/` 是上游仓库 [Xanerix/guoapp](https://github.com/Xanerix/guoapp)
-  的 **git submodule**，Go 核心在 `upstream/native/`，当前指向的 commit 以
-  `git submodule status` 为准（`CHANGELOG.md` 每次同步都会记一笔）。本仓与上游共享
-  Go 核心与 `DuanjuRequest` JSON 协议。
-- **播放协议**：播放地址、解密密钥等由 Go 核心通过 JSON 协议提供。
-- **本地核心改动**：`fork/` 是本仓对上游核心的覆盖层（出品方功能：解析
-  列表/搜索载荷的 `copyright`、新增 `producerWorks` 动作等），构建时由
-  `scripts/build_tvos.py` 先跑 `scripts/apply_fork_overlay.py` 合入
-  submodule 工作区；补丁打不上构建直接失败，需人工重排到新版上游。
-  不要直接改 `upstream/` 里的文件。
+### 2. 推荐流个性化（带账号画像，且不影响公共接口）
+- 仅在推荐流入口注入当前活跃红果账号态，让电视「推荐」页与手机/网页端保持一致的个性化推荐。
+- 详情、搜索、片库、弹幕等公共接口继续使用游客设备；推荐流若遇到会话过期，自动停用并降级游客重拉，不会拖垮整个 App。
 
-### 同步上游核心
+### 3. 追剧页大屏重构与集数筛选
+- **大屏多列网格 + 按日期分组**：将原单排横滑改为铺满电视屏幕的多列 `LazyVGrid`，按最近观看日期（今天 / 昨天 / 具体日期）倒序分组。
+- **集数筛选（默认「看过 2 集+」）**：顶部提供 `全部 / 看过 2 集+ / 看过 5 集+ / 看过 10 集+ / 看过 50 集+ / 看过 100 集+` 胶囊筛选，默认过滤掉只点开 1 集就划走的剧；若当前筛选无结果，空态提供一键「查看全部 N 部」按钮。
+- 补齐 `.focusSection()`，避免稀疏日期行遥控器上下移动跳层。
+
+### 4. 播放与弹幕体验增强
+- **弹幕显示行数可调**：设置页新增 `1 / 2 / 3 / 4 / 6` 行选项弹窗（带占屏提示，不拦截左右跨栏焦点），渲染轨道严格限行不重叠。
+- **新增 `1.10x` 播放倍速**：设置页与播放器内同步支持 `0.5x / 0.75x / 1.0x / 1.10x / 1.25x / 1.5x / 2.0x / 3.0x`。
+- **快进/快退即时跟手**：按遥控器左右快进/快退 10 秒时立即乐观刷新进度条并闪现 `±10s` 轻提示，不再等待 1 秒轮询。
+
+### 5. 10-foot 界面简化、视觉降噪与微交互
+- **视觉降噪**：海报去掉默认黑底「N集」角标、进度条收细至 `4pt`；追剧页去掉冗长遥控器说明与重复日历图标；推荐页去掉常态「热播」角标并收紧元信息；设置页将低频技术项收纳进「系统 → 关于与高级」。
+- **遥控器微交互**：海报焦点细高光 + 轻量 spring 回弹（尊重「减少动态效果」），焦点停留 120ms 防抖预取并自动取消已离开卡片的请求；追剧页缓存派生分组与按剧索引查询，消除主线程重复排序卡顿。
+
+### 6. Apple TV 盒子 CPU / 内存 / 硬盘减负
+- **CPU / GPU**：保持 `hwdec=videotoolbox` 硬解优先；推荐页氛围底改为 `96pt` 降采样图 + 离屏纹理缓存，消除全屏大图每帧实时模糊开销。
+- **内存**：Go 核心启动设置 `debug.SetMemoryLimit(48MiB)` + `GOGC=50`；mpv 限制 `demuxer-max-bytes=24MiB` / `demuxer-max-back-bytes=8MiB`；海报内存缓存收紧至 `48MB` 并监听系统内存警告自动清空。
+- **硬盘**：启动后后台静默清理超过 24 小时的 `tmp/` 临时文件，并对封面磁盘缓存执行 **7 天 TTL + 150MB LRU 上限** 裁剪（不动 Keychain 与观看进度）。
+
+---
+
+## 本地构建与安装
+
+需要 macOS + Xcode（含 tvOS SDK）+ Go 环境。首次克隆必须带子模块：
 
 ```sh
-cd upstream
-git fetch origin
-git checkout <上游新 commit>   # 如只想跟最新 main：git checkout origin/main
-cd ..
-git add upstream
-git commit -m "同步上游核心到 <commit>"
+git clone --recurse-submodules https://github.com/soap1112/guoapp-tvos.git
+cd guoapp-tvos
+
+# 构建全站源版（真果鉴，推荐）
+python3 scripts/build_tvos.py --all-sources
+
+# 或仅构建红果单源版（火龙果短剧）
+python3 scripts/build_tvos.py
 ```
 
-同步后跑一次 `python3 scripts/build_tvos.py`（或跑 CI）确认通过，并在
-`CHANGELOG.md`「未发布」一节记一笔同步到的 commit。注意：submodule 指针
-固定在某个 commit，不会自动跟随上游 main；CI 会随本仓一起拉取该指针
-对应的核心版本，构建结果可复现。
+构建产物位于 `dist/tvos/`（未签名 IPA），可通过 [atvloadly](https://github.com/bitxeno/atvloadly) 或 Xcode 签名后安装到 Apple TV。
 
-## 播放：MPVKit（libmpv），不是 AVPlayer
+---
 
-红果源视频是 CENC 加密，密钥需传给解码器；AVPlayer 没有传原始密钥的接口，
-因此播放改用 [MPVKit](https://github.com/mpvkit/MPVKit)（libmpv），密钥经
-FFmpeg demuxer 选项直传 libavformat。
+## 许可证
 
-- MPVKit 在工程中要求 `upToNextMajorVersion`（最低 1.1.0-n9.0.2），实际版本由提交进仓库的
-  `Package.resolved` 锁定为 **1.1.0-n9.0.2**（SPM 锁版本标准做法），不随上游自动升级；
-  构建脚本带 `-onlyUsePackageVersionsFromResolvedFile`，版本与锁文件不一致时直接报错。
-  升级时需同时改工程里的最低版本与 `Package.resolved`，并跑 CI 验证。
-  注意：SwiftPM 只在范围的下限（或上限）带预发布标记时才接受预发布版本，所以下限要写
-  预发布号；写 `1.0.0` 时锁定的 `1.1.0-n9.0.2` 不在范围内，Xcode 27 会静默改装 `1.0.0`。
-- MPVKit 1.1.0-n9.0.2 内置：mpv v0.41.0、FFmpeg n9.0.2、libplacebo v7.360.1、MoltenVK v1.4.2。
-- 许可证：MPVKit 本身为 **LGPL-3.0**（见其仓库 LICENSE）；其内置的 libmpv 来自
-  mpv（GPL-2.0-or-later），FFmpeg 的许可取决于 MPVKit 的构建配置（1.0.0 起已移除
-  `--enable-nonfree`）。分发前请以 MPVKit 仓库的 LICENSE 与对应 Release 说明为准。
-
-## 存储：追剧与进度在 Caches
-
-tvOS 沙盒限制：真机上只有 Caches 与 tmp 可写，核心数据、追剧与观看进度都存在
-Caches。**系统在存储不足时可能清理 Caches**，追剧与进度可能丢失；设置页「关于」
-区有同样提示。需要长期保存时请及时看完或记下进度。
-
-## 构建
-
-需要 macOS + 完整 Xcode。首次克隆须带子模块（否则 `upstream/` 为空，构建会失败）：
-
-```sh
-git clone --recurse-submodules https://github.com/lukaschan/guoapp-tvos.git
-# 已克隆过的仓库：git submodule update --init --recursive
-python3 scripts/build_tvos.py [--all-sources]
-```
-
-- 默认构建火龙果短剧；`--all-sources` 构建真果鉴。
-- 产物在 `dist/tvos/`，为**未签名** IPA，需在 Mac 上用 Xcode 签名后安装到 Apple TV。
-- CI（GitHub Actions，手动触发）构建两个版本并发布 Release，tag 形如 `tvos-v2.41`。
-
-版本号：根目录 `VERSION`（如 `2.41`）是唯一来源：构建脚本把 Xcode 工程的
-`MARKETING_VERSION` 覆盖为它，并用它命名 IPA；同步工作流升版本时会一并改工程里的值。
-
-### 安装到 Apple TV
-
-方法一（推荐）：
-部署[atvloadly](https://github.com/bitxeno/atvloadly)，通过atvloadly安装。
-
-方法二：
-需要在 Xcode › Settings › Accounts 登录 Apple ID（免费账号即可），并把 Apple TV 与本机配对
-（电视上打开 设置 › 遥控器与设备 › 遥控器 App 与设备，再在 Xcode › Window › Devices and
-Simulators 里配对）。然后：
-
-```sh
-python3 scripts/deploy_tvos.py --team <Team ID> --bundle-id <自己的唯一包名> --device <Apple TV 名称> --save
-# 之后（包括免费账号描述文件 7 天过期后续签）只需：
-python3 scripts/deploy_tvos.py [--all-sources]
-```
-
-- 脚本编译 Go 核心 → Xcode 自动签名构建 → `devicectl` 安装并启动。
-- 工程默认包名 `com.duanju.guoapp.tv` 已被其他开发者注册，必须用自己的唯一包名；
-  `--save` 把参数存到 `tvos-deploy.local.json`（已 gitignore），也可用环境变量
-  `GUOAPP_TEAM_ID` / `GUOAPP_BUNDLE_ID` / `GUOAPP_TV_DEVICE`。
-- 真果鉴（`--all-sources`）包名自动加 `.all`，两个版本可同时安装。
-
-## 目录结构
-
-| 目录 / 文件 | 说明 |
-| --- | --- |
-| `tvos/` | Apple TV 原生应用（SwiftUI + Go 核心 + MPVKit） |
-| `upstream/` | 上游仓库 git submodule，Go 核心在 `upstream/native/`（见上文「与上游共享的部分」） |
-| `scripts/build_tvos.py` | 构建脚本：先编 Go 核心为 xcframework，再用 xcodebuild 出包 |
-| `scripts/deploy_tvos.py` | 签名构建并安装、启动到已配对的 Apple TV |
-| `.github/workflows/build.yml` | CI：构建两个版本并发布 Release |
-| `VERSION` | 版本号 |
-| `CHANGELOG.md` | 更新日志 |
-
-## 上架说明
-
-聚合第三方源站的应用上架 App Store 有内容合规风险，建议侧载或 TestFlight。
+与上游保持一致，采用 **GNU General Public License v3.0 (GPL-3.0)** 开源，详见 [LICENSE](LICENSE)。
