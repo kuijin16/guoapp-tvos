@@ -54,6 +54,7 @@ struct PlayerControlsOverlay: View {
     let title: String
     let subtitle: String
     let progress: PlaybackProgress
+    let seekHint: String?
     let isPaused: Bool
     let speed: Double
     let danmakuOn: Bool
@@ -64,9 +65,20 @@ struct PlayerControlsOverlay: View {
     let onToggleDanmaku: () -> Void
     let onOpen: (PlayerSheet) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             Spacer(minLength: 0)
+            if let seekHint {
+                Text(seekHint)
+                    .font(.system(size: 42, weight: .bold, design: .rounded).monospacedDigit())
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 14)
+                    .background(.black.opacity(0.68), in: Capsule())
+                    .transition(.opacity)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
             HStack(alignment: .bottom, spacing: 40) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title)
@@ -127,6 +139,7 @@ struct PlayerControlsOverlay: View {
                 .allowsHitTesting(false)
         }
         .ignoresSafeArea()
+        .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: seekHint)
     }
 
     private var fraction: Double {

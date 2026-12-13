@@ -22,7 +22,7 @@ struct SettingsView: View {
 
     /// 弹窗选择的类别。
     private enum ActivePicker: String, Identifiable {
-        case quality, speed
+        case quality, speed, danmakuLines
         var id: String { rawValue }
     }
 
@@ -186,60 +186,15 @@ struct SettingsView: View {
             TVSettingDivider()
             TVToggleRow(title: "弹幕", isOn: $danmakuEnabled)
             TVSettingDivider()
-            danmakuLinesRow
+            TVValueRow(title: "弹幕行数", value: "\(danmakuMaxLines) 行") {
+                activePicker = .danmakuLines
+            }
             TVSettingDivider()
             TVToggleRow(title: "画质增强", isOn: $videoEnhancement)
             TVSettingDivider()
             TVToggleRow(title: "播放诊断", isOn: $diagnosticsEnabled)
             TVSettingDivider()
             note("清晰度在下一次打开剧集时生效；倍速和弹幕也可在播放时从控件里实时调整。画质增强用神经超分补细节，低清源更清晰、更耗电，放大不足时自动不生效，下一集起生效。")
-        }
-    }
-
-    private var danmakuLinesRow: some View {
-        let options = Self.danmakuLineOptions
-        let currentIndex = options.firstIndex(of: danmakuMaxLines)
-        let canStepDown = (currentIndex ?? 1) > 0
-        let canStepUp = (currentIndex ?? 0) < options.count - 1
-        return TVSettingRow {
-            stepDanmakuLines(1, wrap: true)
-        } label: {
-            HStack(spacing: 12) {
-                Text("弹幕行数")
-                    .font(.system(size: TVTheme.TextSize.body, weight: .medium))
-                Spacer()
-                Image(systemName: "chevron.left")
-                    .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
-                    .foregroundColor(canStepDown ? TVTheme.textTertiary : TVTheme.textTertiary.opacity(0.3))
-                Text("\(danmakuMaxLines) 行")
-                    .font(.system(size: TVTheme.TextSize.body).monospacedDigit())
-                    .foregroundColor(TVTheme.textSecondary)
-                    .frame(minWidth: 56)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
-                    .foregroundColor(canStepUp ? TVTheme.textTertiary : TVTheme.textTertiary.opacity(0.3))
-            }
-        }
-        .onMoveCommand { direction in
-            switch direction {
-            case .left: stepDanmakuLines(-1, wrap: false)
-            case .right: stepDanmakuLines(1, wrap: false)
-            default: break
-            }
-        }
-    }
-
-    private func stepDanmakuLines(_ delta: Int, wrap: Bool) {
-        let options = Self.danmakuLineOptions
-        guard let index = options.firstIndex(of: danmakuMaxLines) else {
-            danmakuMaxLines = options.first ?? 6
-            return
-        }
-        let next = index + delta
-        if wrap {
-            danmakuMaxLines = options[(next + options.count) % options.count]
-        } else if options.indices.contains(next) {
-            danmakuMaxLines = options[next]
         }
     }
 
@@ -364,7 +319,18 @@ struct SettingsView: View {
                 options: Self.speedOptions.map { TVOption(value: $0, label: String(format: "%.2fx", $0)) },
                 selection: $playbackSpeed
             )
+        case .danmakuLines:
+            TVOptionSheet(
+                title: "弹幕行数",
+                options: [1, 2, 3, 4, 6].map { TVOption(value: $0, label: Self.danmakuLineLabel($0)) },
+                selection: $danmakuMaxLines
+            )
         }
+    }
+
+    private static func danmakuLineLabel(_ value: Int) -> String {
+        let descriptions = [1: "极简顶部", 2: "精简顶部", 3: "适中", 4: "常规", 6: "满屏热聊"]
+        return "\(value) 行 · \(descriptions[value] ?? "")"
     }
 
     // MARK: - 版本信息

@@ -9,6 +9,9 @@ struct HongguoLoginView: View {
     @State private var phase: Phase = .loading
     @State private var qrImage: UIImage?
     @State private var refreshTrigger = 0
+    @FocusState private var focusedAction: LoginAction?
+
+    private enum LoginAction: Hashable { case refresh }
 
     private enum Phase: Equatable {
         case loading
@@ -35,6 +38,9 @@ struct HongguoLoginView: View {
         .background(TVTheme.background.ignoresSafeArea())
         .task(id: refreshTrigger) {
             await runLoginFlow()
+        }
+        .onChange(of: needsRefresh) { expired in
+            if expired { focusedAction = .refresh }
         }
     }
 
@@ -71,6 +77,20 @@ struct HongguoLoginView: View {
                     .font(.system(size: 140))
                     .foregroundColor(.green)
             }
+            if needsRefresh {
+                RoundedRectangle(cornerRadius: 36, style: .continuous)
+                    .fill(TVTheme.background)
+                    .frame(width: 760, height: 760)
+                    .overlay {
+                        VStack(spacing: 24) {
+                            Image(systemName: "arrow.clockwise.circle.fill")
+                                .font(.system(size: 112))
+                            Text("二维码已失效")
+                                .font(.system(size: 38, weight: .semibold))
+                        }
+                        .foregroundColor(TVTheme.textPrimary)
+                    }
+            }
         }
     }
 
@@ -87,6 +107,7 @@ struct HongguoLoginView: View {
                 TVPrimaryButton(title: "刷新二维码", icon: "arrow.clockwise") {
                     refreshTrigger += 1
                 }
+                .focused($focusedAction, equals: .refresh)
             }
             TVSecondaryButton(title: "关闭") {
                 dismiss()

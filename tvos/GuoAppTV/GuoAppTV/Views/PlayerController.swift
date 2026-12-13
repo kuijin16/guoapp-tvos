@@ -233,6 +233,9 @@ final class PlayerController: NSObject, ObservableObject {
     }
 
     func seek(by seconds: Double) {
+        if progress.duration > 0 {
+            progress.position = min(max(progress.position + seconds, 0), progress.duration)
+        }
         command(["seek", "\(seconds)", "relative"])
     }
 

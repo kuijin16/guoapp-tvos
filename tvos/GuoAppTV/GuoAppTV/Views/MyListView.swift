@@ -140,12 +140,19 @@ struct MyListView: View {
                     TVStatusView(
                         icon: "film.stack",
                         title: "没有符合条件的观看记录",
-                        message: "试试切换其他集数筛选，或继续看剧",
+                        message: selectedFilter != .all && !allHistory.isEmpty
+                            ? "当前有 \(allHistory.count) 部刚看过 1 集的记录未在此筛选下显示"
+                            : "试试切换其他集数筛选，或继续看剧",
                         expands: false
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
                     .transition(.opacity)
+                    if selectedFilter != .all && !allHistory.isEmpty {
+                        TVPrimaryButton(title: "查看全部 \(allHistory.count) 部") {
+                            selectedFilter = .all
+                        }
+                    }
                 } else {
                     ForEach(dateSections) { section in
                         dateSectionGrid(section)
@@ -182,6 +189,7 @@ struct MyListView: View {
                 .padding(.vertical, 8)
                 .padding(.horizontal, 4)
             }
+            .focusSection()
             Text("共 \(resultCount) 部")
                 .font(.system(size: TVTheme.TextSize.caption, weight: .medium))
                 .foregroundColor(TVTheme.textSecondary)
@@ -201,6 +209,7 @@ struct MyListView: View {
                     historyPosterCard(collapsed)
                 }
             }
+            .focusSection()
             .prefetchesOnPosterFocus(section.items.map(\.item.drama))
         }
     }
@@ -262,6 +271,7 @@ struct MyListView: View {
                         }
                     }
                 }
+                .focusSection()
                 .prefetchesOnPosterFocus(store.follows.map(\.drama))
             }
         }

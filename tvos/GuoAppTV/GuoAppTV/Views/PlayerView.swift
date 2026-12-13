@@ -228,6 +228,7 @@ private struct PlayerScreen: View {
     @StateObject private var controls = PlayerControlsState()
     @FocusState private var focus: PlayerFocus?
     @State private var activeSheet: PlayerSheet?
+    @State private var seekHint: String?
 
     /// 开发验证用：启动参数 -GUOAppShowControls YES 让播放控件一直显示、不自动隐藏（只对这次启动有效）。
     private static let pinsControls = UserDefaults.standard.bool(forKey: "GUOAppShowControls")
@@ -268,6 +269,7 @@ private struct PlayerScreen: View {
                         title: drama.title,
                         subtitle: episodeSubtitle,
                         progress: controller.progress,
+                        seekHint: seekHint,
                         isPaused: controller.isPaused,
                         speed: playbackSpeed,
                         danmakuOn: danmakuEnabled,
@@ -279,6 +281,12 @@ private struct PlayerScreen: View {
                         onOpen: openSheet
                     )
                     .transition(.opacity)
+                    .task(id: seekHint) {
+                        guard let seekHint else { return }
+                        try? await Task.sleep(for: .seconds(0.9))
+                        guard !Task.isCancelled, self.seekHint == seekHint else { return }
+                        self.seekHint = nil
+                    }
                 }
                 if diagnosticsEnabled && !controller.debugInfo.isEmpty {
                     Text(controller.debugInfo)
@@ -409,6 +417,7 @@ private struct PlayerScreen: View {
 
     private func seek(by seconds: Double) {
         controller.seek(by: seconds)
+        seekHint = seconds < 0 ? "−10s" : "+10s"
         revealControls()
     }
 
