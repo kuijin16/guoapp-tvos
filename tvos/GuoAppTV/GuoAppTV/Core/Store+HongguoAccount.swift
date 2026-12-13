@@ -6,6 +6,7 @@ extension Store {
         hongguoAccount = account
         authExpired = false
         cloudSyncState = .idle
+        lastCloudSyncCount = nil
         Task { await syncHongguoCloudHistory(force: true) }
     }
 
@@ -15,6 +16,7 @@ extension Store {
         authExpired = false
         cloudSyncState = .idle
         lastCloudSyncAt = nil
+        lastCloudSyncCount = nil
     }
 
     func syncHongguoCloudHistory(force: Bool = false) async {
@@ -29,6 +31,7 @@ extension Store {
             mergeCloudHistory(items)
             authExpired = false
             lastCloudSyncAt = Date()
+            lastCloudSyncCount = items.count
             cloudSyncState = .idle
         } catch {
             if (error as? CoreError)?.code == "AUTH_EXPIRED" {

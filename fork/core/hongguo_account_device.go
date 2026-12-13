@@ -131,6 +131,14 @@ func hgMergeCookies(a, b string) string {
 	return a + "; " + b
 }
 
+func hgBuildSyncCookie(input nativeInput) string {
+	cookie := hgMergeCookies(input.Cookie, input.DeviceCookie)
+	if iid := strings.TrimSpace(input.InstallID); iid != "" && !strings.Contains(cookie, "install_id=") {
+		cookie = hgMergeCookies(cookie, "install_id="+iid)
+	}
+	return cookie
+}
+
 func hgMapInt64(m map[string]any, keys ...string) int64 {
 	for _, k := range keys {
 		if m == nil {

@@ -68,6 +68,7 @@ final class Store: ObservableObject {
     @Published var hongguoAccount: HongguoAccount?
     @Published var cloudSyncState: CloudSyncState = .idle
     @Published var lastCloudSyncAt: Date?
+    @Published var lastCloudSyncCount: Int?
     @Published var authExpired = false
 
     private let file: URL

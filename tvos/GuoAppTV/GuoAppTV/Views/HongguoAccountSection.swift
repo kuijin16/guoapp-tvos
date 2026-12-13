@@ -111,10 +111,14 @@ struct HongguoAccountSection: View {
         case .syncing:
             return "正在同步…"
         case .error(let message):
-            return store.authExpired ? "需重新扫码" : message
+            return store.authExpired ? "需重新扫码" : "同步失败：\(message)"
         case .idle:
             guard let date = store.lastCloudSyncAt else { return "未同步" }
-            return "已同步 · \(Self.timeFormatter.string(from: date))"
+            let time = Self.timeFormatter.string(from: date)
+            if let count = store.lastCloudSyncCount {
+                return "已同步 \(count) 条 · \(time)"
+            }
+            return "已同步 · \(time)"
         }
     }
 
