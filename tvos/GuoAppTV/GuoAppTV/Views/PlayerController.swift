@@ -76,20 +76,14 @@ final class PlayerController: NSObject, ObservableObject {
 
     private var mpv: OpaquePointer?
     private var wakeupContext: UnsafeMutablePointer<MpvWakeupContext>?
-    private var metalLayer: CAMetalLayer?
-    /// 当前句柄绑定的图层；与 metalLayer 不是同一个时句柄不可复用（须重建指向新层）。
-    private var handleLayer: CAMetalLayer?
+    private var surface: PlayerHostContainerView?
     private var currentURL: URL?
     private var hasDecryptionKey = false
     /// 最近一次 mpv END_FILE 错误原文（失败页展示用，便于定位起播失败原因）。
     private(set) var lastError = ""
-    private var activePlan: PlaybackPlan?
-    private var activeDanmakuEnabled = true
-    private var activeEnhancement = false
     private var pendingPlay: (plan: PlaybackPlan, start: Double, danmakuEnabled: Bool, speed: Double, enhancement: Bool)?
     private let overlay = DanmakuOverlayView()
     private let danmaku = DanmakuEngine()
-    private var overlayAttached = false
     private var progressTimer: Timer?
     private var backgroundObservers: [NSObjectProtocol] = []
     private var backgroundObserversInstalled = false
@@ -98,37 +92,34 @@ final class PlayerController: NSObject, ObservableObject {
     /// 避免已离开的页面在后台起一个没人管、也没人销毁的 mpv 句柄。
     private var stopped = false
 
-    /// 容器视图建好后由 PlayerHostView 调用；play() 若先到则在此补启动。
-    func attach(to container: PlayerHostContainerView) {
-        let newLayer = container.metalLayer
-        let layerChanged = metalLayer.map { $0 !== newLayer } ?? false
-        if layerChanged {
-            // 先销毁仍指向旧图层的 mpv 句柄、再换图层：保证旧句柄销毁前旧图层仍被强引用。
-            destroyMpv()
-        }
-        metalLayer = newLayer
-        if !overlayAttached {
-            overlay.frame = container.bounds
-            overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            container.addSubview(overlay)
-            danmaku.attach(overlay)
-            overlayAttached = true
-        }
+    /// SwiftUI 可以重建外层容器；同一个播放器始终使用同一个渲染视图和 Metal 层。
+    func attach(to container: UIView) {
+        let surface = self.surface ?? makeSurface()
+        guard surface.superview !== container else { return }
+        surface.removeFromSuperview()
+        surface.frame = container.bounds
+        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(surface)
         installBackgroundObservers()
-        if layerChanged, let activePlan {
-            // 视图重建导致 Metal 层换了：mpv 需重建并指向新层，从当前位置续播。
-            startPlayback(plan: activePlan, start: progress.position, danmakuEnabled: activeDanmakuEnabled, enhancement: activeEnhancement)
-            return
-        }
         if let pending = pendingPlay {
             pendingPlay = nil
             startPlayback(plan: pending.plan, start: pending.start, danmakuEnabled: pending.danmakuEnabled, speed: pending.speed, enhancement: pending.enhancement)
         }
     }
 
+    private func makeSurface() -> PlayerHostContainerView {
+        let surface = PlayerHostContainerView()
+        overlay.frame = surface.bounds
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        surface.addSubview(overlay)
+        danmaku.attach(overlay)
+        self.surface = surface
+        return surface
+    }
+
     func play(plan: PlaybackPlan, start: Double, danmakuEnabled: Bool, speed: Double = 1.0, enhancement: Bool = false) {
         guard !stopped else { return }
-        guard metalLayer != nil else {
+        guard surface != nil else {
             pendingPlay = (plan, start, danmakuEnabled, speed, enhancement)
             debugInfo = "正在加载…"
             return
@@ -140,7 +131,6 @@ final class PlayerController: NSObject, ObservableObject {
         stopped = true
         destroyMpv()
         pendingPlay = nil
-        activePlan = nil
         danmaku.reset()
         overlay.clear()
         for observer in backgroundObservers {
@@ -173,10 +163,9 @@ final class PlayerController: NSObject, ObservableObject {
         updateIdleTimer()
     }
 
-    /// 播放中开关弹幕（全屏播放控件的「弹幕」按钮），不重建播放器。画面重建后的续播、还在等的起播都沿用；
+    /// 播放中开关弹幕（全屏播放控件的「弹幕」按钮），同时更新尚未开始的播放；
     /// 换集与重试由 PlaybackSession 照设置里的同一开关（danmakuEnabled）传进 play()。
     func setDanmakuEnabled(_ enabled: Bool) {
-        activeDanmakuEnabled = enabled
         pendingPlay?.danmakuEnabled = enabled
         danmaku.setEnabled(enabled)
     }
@@ -196,12 +185,11 @@ final class PlayerController: NSObject, ObservableObject {
 
     /// 手动选集时卸下当前文件但保留句柄：旧集立刻停（不再上报进度、不会触发播完），
     /// 新集解析好后 play() 复用句柄直接 loadfile，省掉销毁重建。
-    /// 与 halt() 的区别：halt 连句柄一起销毁，出错停掉与图层更换时用。
+    /// 与 halt() 的区别：halt 连句柄一起销毁，用于播放出错。
     func unload() {
         if mpv != nil {
             command(["stop"])
         }
-        activePlan = nil
         pendingPlay = nil
         progress = PlaybackProgress(position: 0, duration: 0)
         isPaused = false
@@ -214,7 +202,6 @@ final class PlayerController: NSObject, ObservableObject {
     /// 出错时停掉句柄：恢复屏保（避免错误页常亮），重试时照常 load() → play()。
     func halt() {
         destroyMpv()
-        activePlan = nil
         pendingPlay = nil
         progress = PlaybackProgress(position: 0, duration: 0)
         isPaused = false
@@ -312,7 +299,7 @@ final class PlayerController: NSObject, ObservableObject {
             failedToken += 1
             return
         }
-        guard let layer = metalLayer else {
+        guard let layer = surface?.metalLayer else {
             pendingPlay = (plan, start, danmakuEnabled, speed, enhancement)
             debugInfo = "正在加载…"
             return
@@ -320,14 +307,11 @@ final class PlayerController: NSObject, ObservableObject {
         currentURL = url
         hasDecryptionKey = !plan.decryptionKey.isEmpty
         lastError = ""
-        activePlan = plan
-        activeDanmakuEnabled = danmakuEnabled
-        activeEnhancement = enhancement
         progress = PlaybackProgress(position: 0, duration: 0)
         videoSize = nil
         debugInfo = "正在加载…"
 
-        if let handle = mpv, handleLayer === layer {
+        if let handle = mpv {
             // 复用句柄换集：只更新逐集选项再 loadfile，跳过销毁与重新初始化
             // （mpv_initialize 连带 gpu-next / 硬解 / 音频初始化，是切集卡顿的大头）。
             applyPerFileOptions(handle, plan: plan, start: start, speed: speed, enhancement: enhancement)
@@ -336,17 +320,14 @@ final class PlayerController: NSObject, ObservableObject {
             updateIdleTimer()
             return
         }
-        destroyMpv()
-
         guard let handle = mpv_create() else {
             debugInfo = "创建播放器失败"
             failedToken += 1
             return
         }
         mpv = handle
-        handleLayer = layer
         // wid 是 int64，内容为 CAMetalLayer 的对象地址（mpv 不持有引用；
-        // 本控制器的 metalLayer 强引用该图层，句柄销毁前图层一直有效）。
+        // 本控制器持有渲染视图，句柄销毁前图层一直有效）。
         var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
         _ = mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &wid)
         _ = mpv_set_option_string(handle, "vo", "gpu-next")
@@ -412,7 +393,6 @@ final class PlayerController: NSObject, ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
         guard let handle = mpv else { return }
         mpv = nil
-        handleLayer = nil
         mpv_set_wakeup_callback(handle, nil, nil)
         // 同步等事件队列排空，保证没有 drain 正在用该句柄，再销毁。
         eventQueue.sync {

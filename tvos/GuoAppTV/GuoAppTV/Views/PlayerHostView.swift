@@ -10,11 +10,11 @@ struct PlayerHostView: UIViewRepresentable {
         self.controller = controller
     }
 
-    func makeUIView(context: Context) -> PlayerHostContainerView {
-        let view = PlayerHostContainerView()
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
         controller.attach(to: view)
         return view
     }
 
-    func updateUIView(_ uiView: PlayerHostContainerView, context: Context) {}
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
