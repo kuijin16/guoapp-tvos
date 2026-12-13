@@ -23,6 +23,9 @@ struct ContentView: View {
             if appState.initialized {
                 await store.syncHongguoAccountToCore()
                 await store.syncHongguoCloudHistory()
+                Task.detached(priority: .background) {
+                    DiskCacheCleaner.clean()
+                }
             }
         }
         // 「App 挂起后任何一集都播不了」：回到前台时恢复核心的本机播放服务，并记进诊断日志。

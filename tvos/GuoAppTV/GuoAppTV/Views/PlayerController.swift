@@ -353,6 +353,8 @@ final class PlayerController: NSObject, ObservableObject {
         _ = mpv_set_option_string(handle, "gpu-api", "vulkan")
         _ = mpv_set_option_string(handle, "gpu-context", "moltenvk")
         _ = mpv_set_option_string(handle, "hwdec", "videotoolbox")
+        _ = mpv_set_option_string(handle, "demuxer-max-bytes", "24MiB")
+        _ = mpv_set_option_string(handle, "demuxer-max-back-bytes", "8MiB")
         applyEnhancement(handle, enabled: enhancement, runtime: false)
         _ = mpv_set_option_string(handle, "subs-match-os-language", "yes")
         _ = mpv_set_option_string(handle, "subs-fallback", "yes")

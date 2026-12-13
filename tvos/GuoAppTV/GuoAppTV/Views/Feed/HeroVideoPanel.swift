@@ -20,10 +20,12 @@ struct HeroVideoPanel<Video: View>: View {
     var body: some View {
         let layout = HeroLayout.panel(videoSize: videoSize)
         ZStack(alignment: .topLeading) {
-            HeroCoverImage(drama: drama, maxPointSize: 540)
+            HeroCoverImage(drama: drama, maxPointSize: 96)
+                .frame(width: 192, height: 108)
+                .blur(radius: 6, opaque: true)
+                .drawingGroup()
+                .scaleEffect(12.5)
                 .frame(width: Self.canvas.width, height: Self.canvas.height)
-                .scaleEffect(1.25)
-                .blur(radius: 60)
                 .overlay(Color.black.opacity(0.28))
             video
                 .frame(width: Self.canvas.width, height: Self.canvas.height)
@@ -115,7 +117,7 @@ private struct EdgeFade: View {
 /// 铺满给定区域的封面（裁切、不留边）；与海报共用 PosterCache。
 struct HeroCoverImage: View {
     let drama: Drama
-    /// 显示时的最长边（pt）：hero 面板 1080；模糊的氛围底用 540 就够。
+    /// 显示时的最长边（pt）：hero 面板 1080；模糊的氛围底用 96（2x 屏 192px）再缓存放大。
     var maxPointSize: CGFloat = 1080
     @State private var image: UIImage?
     @Environment(\.displayScale) private var displayScale

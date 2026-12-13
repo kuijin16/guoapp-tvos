@@ -4,11 +4,11 @@ import UIKit
 // MARK: - 海报缓存
 
 /// 海报内存缓存：封面文件由核心下载到本地，这里按显示尺寸缩小解码（ImageDownsampler），
-/// 解码后的位图放进按像素占用计费的 NSCache（上限 96 MB，超出自动淘汰）；
+/// 解码后的位图放进按像素占用计费的 NSCache（上限 48 MB，超出自动淘汰，收到内存警告时清空）；
 /// 同一张图同一尺寸只解码一次，并发请求共用一次。
 actor PosterCache {
     static let shared = PosterCache()
-    private static let memoryLimit = 96 * 1024 * 1024
+    private static let memoryLimit = 48 * 1024 * 1024
 
     private let memory: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
@@ -16,6 +16,20 @@ actor PosterCache {
         return cache
     }()
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
+
+    private init() {
+        _ = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            Task { await self?.clearMemory() }
+        }
+    }
+
+    func clearMemory() {
+        memory.removeAllObjects()
+    }
 
     func image(for drama: Drama, maxPixelSize: Int) async -> UIImage? {
         let key = Self.key(drama, maxPixelSize)
