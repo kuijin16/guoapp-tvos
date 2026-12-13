@@ -177,7 +177,7 @@ struct FeedHeroView: View {
                     onFollow: { store.toggleFollow(shown) },
                     onEpisodes: { path.append(shown) }
                 )
-                .opacity(rowFocused ? 0.55 : 1)
+                .opacity(rowFocused ? 0.45 : 1)
                 if !upNextDramas.isEmpty {
                     UpNextRow(dramas: upNextDramas, onFocus: focusUpNext, onCommit: commit)
                 }
@@ -333,7 +333,6 @@ private struct FeedSkeleton: View {
                 .frame(width: HeroLayout.verticalPanel.width, height: HeroLayout.verticalPanel.height)
                 .offset(x: HeroLayout.verticalPanel.minX, y: HeroLayout.verticalPanel.minY)
             VStack(alignment: .leading, spacing: 22) {
-                block(width: 96, height: 34)
                 block(width: 420, height: 28)
                 block(width: 860, height: 84)
                 block(width: 620, height: 84)

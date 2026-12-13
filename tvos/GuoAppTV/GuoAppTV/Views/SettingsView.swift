@@ -9,6 +9,7 @@ struct SettingsView: View {
     @ObservedObject private var checker = FollowUpdateChecker.shared
     @State private var confirmClearHistory = false
     @State private var activePicker: ActivePicker?
+    @State private var showsAboutSheet = false
     /// Caches 文件夹占用（后台算出）；nil 表示还在算。
     @State private var storageBytes: Int64?
     @AppStorage("danmakuEnabled") private var danmakuEnabled = true
@@ -51,14 +52,13 @@ struct SettingsView: View {
                     HStack(alignment: .top, spacing: 40) {
                         VStack(alignment: .leading, spacing: TVTheme.sectionSpacing) {
                             playbackGroup
-                            heroGroup
                         }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         VStack(alignment: .leading, spacing: TVTheme.sectionSpacing) {
                             HongguoAccountSection()
                             followGroup
                             if appState.allSources { sourceGroup }
-                            storageAboutGroup
+                            systemGroup
                         }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
@@ -69,6 +69,9 @@ struct SettingsView: View {
             }
             .sheet(item: $activePicker) { picker in
                 pickerSheet(picker)
+            }
+            .sheet(isPresented: $showsAboutSheet) {
+                aboutSheet
             }
             .confirmationDialog("清除全部观看记录？", isPresented: $confirmClearHistory, titleVisibility: .visible) {
                 Button("清除", role: .destructive) { store.clearHistory() }
@@ -92,23 +95,22 @@ struct SettingsView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 32) {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
+        HStack(alignment: .center, spacing: 24) {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(TVTheme.accentGradient)
-                .frame(width: 128, height: 128)
+                .frame(width: 88, height: 88)
                 .overlay {
                     Image(systemName: "play.fill")
-                        .font(.system(size: 56, weight: .bold))
+                        .font(.system(size: 38, weight: .bold))
                         .foregroundColor(TVTheme.textPrimary)
                 }
-                .shadow(color: TVTheme.accent.opacity(0.35), radius: 30, y: 12)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(tvAppDisplayName)
-                    .font(.system(size: TVTheme.TextSize.title2, weight: .heavy))
+                    .font(.system(size: TVTheme.TextSize.headline, weight: .heavy))
                     .foregroundColor(TVTheme.textPrimary)
-                Text("在电视上追短剧 · 版本 \(appVersion) · 核心 \(coreRevision)")
+                Text("v\(appVersion)")
                     .font(.system(size: TVTheme.TextSize.caption))
-                    .foregroundColor(TVTheme.textSecondary)
+                    .foregroundColor(TVTheme.textTertiary)
             }
         }
     }
@@ -170,11 +172,13 @@ struct SettingsView: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(TVTheme.surfaceDim))
     }
 
-    // MARK: - 播放 / 推荐
+    // MARK: - 播放
 
     private var playbackGroup: some View {
         TVSettingGroup(title: "播放") {
-            TVToggleRow(title: "播完自动连播下一集", isOn: $autoAdvance)
+            TVToggleRow(title: "自动连播", isOn: $autoAdvance)
+            TVSettingDivider()
+            TVToggleRow(title: "推荐页自动播放", isOn: $heroAutoplay)
             TVSettingDivider()
             TVValueRow(title: "清晰度", value: Self.qualityLabel(preferredQuality)) {
                 activePicker = .quality
@@ -191,18 +195,6 @@ struct SettingsView: View {
             }
             TVSettingDivider()
             TVToggleRow(title: "画质增强", isOn: $videoEnhancement)
-            TVSettingDivider()
-            TVToggleRow(title: "播放诊断", isOn: $diagnosticsEnabled)
-            TVSettingDivider()
-            note("清晰度在下一次打开剧集时生效；倍速和弹幕也可在播放时从控件里实时调整。画质增强用神经超分补细节，低清源更清晰、更耗电，放大不足时自动不生效，下一集起生效。")
-        }
-    }
-
-    private var heroGroup: some View {
-        TVSettingGroup(title: "推荐") {
-            TVToggleRow(title: "进入推荐页自动播放", isOn: $heroAutoplay)
-            TVSettingDivider()
-            note(heroAutoplay ? "进入推荐页就开始播放（有声）。" : "推荐页先显示封面，按播放键或「播放」才开始。")
         }
     }
 
@@ -259,24 +251,39 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - 存储与关于
+    // MARK: - 系统与关于
 
-    private var storageAboutGroup: some View {
-        TVSettingGroup(title: "存储与关于") {
-            infoRow("已用空间", storageBytes.map { StorageSize.label(bytes: $0) } ?? "正在计算…")
-            TVSettingDivider()
-            infoRow("站源", SourceSite.available(allSources: appState.allSources)
-                .first { $0.id == appState.selectedSource }?.name ?? appState.selectedSource)
-            TVSettingDivider()
-            infoRow("版本", appVersion)
-            TVSettingDivider()
-            infoRow("核心", coreRevision)
-            TVSettingDivider()
-            note("原生 tvOS 应用 · Go 核心 · MPV 播放")
-            note("在海报上按播放键直接播放；继续观看卡片长按可查看详情或移除")
-            note("播放时点按或按 ↑↓ 调出控件：倍速、选集；← → 快退 / 快进 10 秒")
-            note("追剧与观看进度存在 Caches，系统空间不足时可能被清理。")
+    private var systemGroup: some View {
+        TVSettingGroup(title: "系统") {
+            TVValueRow(
+                title: "关于与高级",
+                value: storageBytes.map { StorageSize.label(bytes: $0) } ?? ""
+            ) {
+                showsAboutSheet = true
+            }
         }
+    }
+
+    private var aboutSheet: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("关于与高级")
+                .font(.system(size: TVTheme.TextSize.headline, weight: .semibold))
+            TVSettingGroup(title: "高级") {
+                TVToggleRow(title: "播放诊断", isOn: $diagnosticsEnabled)
+            }
+            TVSettingGroup(title: "信息") {
+                infoRow("缓存空间", storageBytes.map { StorageSize.label(bytes: $0) } ?? "计算中…")
+                TVSettingDivider()
+                infoRow("站源", SourceSite.available(allSources: appState.allSources)
+                    .first { $0.id == appState.selectedSource }?.name ?? appState.selectedSource)
+                TVSettingDivider()
+                infoRow("版本", appVersion)
+                TVSettingDivider()
+                infoRow("核心", coreRevision)
+            }
+        }
+        .padding(44)
+        .frame(width: 720)
     }
 
     /// 只显示、不可操作的一行（标题 + 右侧值）。
@@ -290,16 +297,7 @@ struct SettingsView: View {
                 .foregroundColor(TVTheme.textSecondary)
         }
         .padding(.horizontal, 28)
-        .padding(.vertical, 22)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: TVTheme.TextSize.caption2))
-            .foregroundColor(TVTheme.textTertiary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 14)
+        .padding(.vertical, 20)
     }
 
     // MARK: - 选项弹窗

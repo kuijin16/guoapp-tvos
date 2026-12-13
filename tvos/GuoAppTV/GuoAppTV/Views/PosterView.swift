@@ -209,15 +209,15 @@ struct TVPosterCard: View {
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.system(size: TVTheme.TextSize.caption2))
-                        .foregroundColor(TVTheme.textSecondary)
+                        .foregroundColor(focused ? TVTheme.textSecondary : TVTheme.textTertiary)
                         .lineLimit(1)
                 }
                 if let progress, progress > 0.005 {
                     TVProgressBar(fraction: progress)
-                        .frame(height: 5)
+                        .frame(height: 4)
                         .padding(.top, 2)
                 } else if subtitle != nil {
-                    Color.clear.frame(height: 7)
+                    Color.clear.frame(height: 6)
                 }
             }
         }
@@ -246,13 +246,11 @@ struct TVPosterCard: View {
             .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: isLoading)
     }
 
-    /// 右上角角标：系列卡片显示「共 N 部」等；没有别的角标时显示总集数「80集」（redfruit 样式）。
+    /// 右上角角标：仅在显式传入（如「更新至 N 集」「共 N 部」）时显示，保持海报画面干净。
     @ViewBuilder
     private var cornerBadge: some View {
         if let badge {
             cornerLabel(badge, fill: badgeColor)
-        } else if drama.episodes > 0 {
-            cornerLabel("\(drama.episodes)集", fill: Color.black.opacity(0.62))
         }
     }
 
@@ -271,11 +269,11 @@ struct TVPosterCard: View {
     private var rankBadge: some View {
         if let rank {
             Text(rank <= 3 ? "\(rank)" : String(format: "%02d", rank))
-                .font(.system(size: rank <= 3 ? 30 : 22, weight: .heavy))
+                .font(.system(size: rank <= 3 ? 26 : 20, weight: .heavy))
                 .foregroundColor(rank <= 3 ? TVTheme.textPrimary : TVTheme.textSecondary)
-                .frame(width: rank <= 3 ? 52 : 44, height: 44)
+                .frame(width: rank <= 3 ? 44 : 38, height: 38)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(rank <= 3 ? AnyShapeStyle(TVTheme.accentGradient) : AnyShapeStyle(Color.black.opacity(0.62)))
                 )
                 .padding(10)

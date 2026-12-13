@@ -13,7 +13,7 @@ private enum EpisodeFilter: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部（看过的）"
+        case .all: return "全部"
         case .ep2: return "看过 2 集+"
         case .ep5: return "看过 5 集+"
         case .ep10: return "看过 10 集+"
@@ -111,14 +111,14 @@ struct MyListView: View {
             TVStatusView(
                 icon: "heart.text.square",
                 title: "还没有追剧",
-                message: "在详情页按「追剧」，或看过的短剧，都会出现在这里",
+                message: "追剧和观看记录会显示在这里",
                 expands: false
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, TVTheme.pageInset)
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 40) {
+                LazyVStack(alignment: .leading, spacing: 48) {
                     watchHistorySection
                     followedSection
                 }
@@ -134,15 +134,15 @@ struct MyListView: View {
     private var watchHistorySection: some View {
         if !store.progress.isEmpty {
             LazyVStack(alignment: .leading, spacing: 28) {
-                shelfHeader("继续观看", hint: "按播放键或点按直接续播 · 长按查看详情或移除")
-                filterBar(resultCount: filteredCount)
+                shelfHeader("继续观看", count: filteredCount)
+                filterBar
                 if dateSections.isEmpty {
                     TVStatusView(
                         icon: "film.stack",
-                        title: "没有符合条件的观看记录",
+                        title: "暂无符合筛选的记录",
                         message: selectedFilter != .all && !allHistory.isEmpty
-                            ? "当前有 \(allHistory.count) 部刚看过 1 集的记录未在此筛选下显示"
-                            : "试试切换其他集数筛选，或继续看剧",
+                            ? "另有 \(allHistory.count) 部未满足当前筛选"
+                            : "试试切换其他筛选条件",
                         expands: false
                     )
                     .frame(maxWidth: .infinity)
@@ -176,32 +176,25 @@ struct MyListView: View {
         dateSections = WatchDateSection.group(filtered)
     }
 
-    private func filterBar(resultCount: Int) -> some View {
-        HStack(spacing: 16) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(EpisodeFilter.allCases) { filter in
-                        TVChip(title: filter.title, isSelected: filter == selectedFilter, compact: true) {
-                            selectedFilter = filter
-                        }
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(EpisodeFilter.allCases) { filter in
+                    TVChip(title: filter.title, isSelected: filter == selectedFilter, compact: true) {
+                        selectedFilter = filter
                     }
                 }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 4)
             }
-            .focusSection()
-            Text("共 \(resultCount) 部")
-                .font(.system(size: TVTheme.TextSize.caption, weight: .medium))
-                .foregroundColor(TVTheme.textSecondary)
-                .fixedSize()
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
         }
+        .focusSection()
     }
 
     private func dateSectionGrid(_ section: WatchDateSection) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             TVSectionHeader(
                 title: section.title,
-                icon: "calendar",
                 trailing: "\(section.items.count) 部"
             )
             LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
@@ -252,7 +245,7 @@ struct MyListView: View {
     private var followedSection: some View {
         if !store.follows.isEmpty {
             VStack(alignment: .leading, spacing: 20) {
-                shelfHeader("我的追剧", hint: "共 \(store.follows.count) 部 · 长按可取消追剧")
+                shelfHeader("我的追剧", count: store.follows.count)
                 LazyVGrid(columns: TVTheme.posterColumns(), spacing: 32) {
                     ForEach(store.follows, id: \.drama.id) { follow in
                         TVPosterCard(
@@ -296,12 +289,12 @@ struct MyListView: View {
         ).posterCaption
     }
 
-    private func shelfHeader(_ title: String, hint: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+    private func shelfHeader(_ title: String, count: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text(title)
                 .font(.system(size: TVTheme.TextSize.headline, weight: .bold))
                 .foregroundColor(TVTheme.textPrimary)
-            Text(hint)
+            Text("\(count) 部")
                 .font(.system(size: TVTheme.TextSize.caption))
                 .foregroundColor(TVTheme.textTertiary)
         }

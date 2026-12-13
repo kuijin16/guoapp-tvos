@@ -89,14 +89,15 @@ struct PlayerControlsOverlay: View {
                         .foregroundColor(TVTheme.textSecondary)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 18) {
-                    PlayerControlButton(icon: "speedometer", title: "倍速 " + String(format: "%.2fx", speed)) {
+                HStack(spacing: 16) {
+                    PlayerControlButton(icon: "speedometer", title: speedLabel) {
                         onOpen(.speed)
                     }
                     .focused(focus, equals: .speed)
                     PlayerControlButton(
                         icon: danmakuOn ? "text.bubble.fill" : "text.bubble",
                         title: danmakuOn ? "弹幕 开" : "弹幕 关",
+                        dimmed: !danmakuOn,
                         action: onToggleDanmaku
                     )
                     .focused(focus, equals: .danmaku)
@@ -134,12 +135,25 @@ struct PlayerControlsOverlay: View {
         .padding(.bottom, 60)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .background(alignment: .bottom) {
-            LinearGradient(colors: [.black.opacity(0.88), .black.opacity(0)], startPoint: .bottom, endPoint: .top)
-                .frame(height: 460)
-                .allowsHitTesting(false)
+            LinearGradient(
+                colors: [.black.opacity(0.82), .black.opacity(0.32), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .frame(height: 360)
+            .allowsHitTesting(false)
         }
         .ignoresSafeArea()
         .animation(reduceMotion ? nil : TVTheme.feedbackAnimation, value: seekHint)
+    }
+
+    private var speedLabel: String {
+        let rounded = (speed * 100).rounded() / 100
+        if rounded.truncatingRemainder(dividingBy: 1) == 0 {
+            return "\(Int(rounded))x"
+        }
+        let text = String(format: "%.2f", rounded)
+        return (text.hasSuffix("0") ? String(text.dropLast()) : text) + "x"
     }
 
     private var fraction: Double {
@@ -181,6 +195,7 @@ private struct PlayerScrubber: View {
 private struct PlayerControlButton: View {
     let icon: String
     let title: String
+    var dimmed = false
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -192,8 +207,8 @@ private struct PlayerControlButton: View {
                 .font(.system(size: TVTheme.TextSize.body, weight: .medium))
                 .padding(.horizontal, 26)
                 .padding(.vertical, 14)
-                .foregroundColor(focused ? TVTheme.ink : TVTheme.textPrimary)
-                .background(Capsule().fill(focused ? TVTheme.textPrimary : TVTheme.surfaceBright))
+                .foregroundColor(focused ? TVTheme.ink : (dimmed ? TVTheme.textSecondary : TVTheme.textPrimary))
+                .background(Capsule().fill(focused ? TVTheme.textPrimary : (dimmed ? TVTheme.surface : TVTheme.surfaceBright)))
         }
         .buttonStyle(TVPressButtonStyle())
         .focused($focused)

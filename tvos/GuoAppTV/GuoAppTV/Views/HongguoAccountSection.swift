@@ -23,22 +23,15 @@ struct HongguoAccountSection: View {
             Button("退出登录", role: .destructive) { store.logoutHongguo() }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("会清除账号登录状态，但保留本机已保存的观看记录。")
+            Text("将退出当前账号，本机观看记录会保留。")
         }
     }
 
     @ViewBuilder
     private var loggedOutContent: some View {
-        TVValueRow(title: "扫码登录红果（同步手机观看记录）", value: "未登录") {
+        TVValueRow(title: "扫码登录", value: "同步手机记录") {
             showLogin = true
         }
-        TVSettingDivider()
-        Text("登录后自动从手机端同步观看历史与进度，不占用 Caches 空间。")
-            .font(.system(size: TVTheme.TextSize.caption2))
-            .foregroundColor(TVTheme.textTertiary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 14)
     }
 
     @ViewBuilder
@@ -55,7 +48,7 @@ struct HongguoAccountSection: View {
                         Text("登录状态已过期")
                             .font(.system(size: TVTheme.TextSize.body, weight: .semibold))
                             .foregroundColor(TVTheme.accent)
-                        Text("点击重新扫码登录，恢复手机端同步")
+                        Text("重新扫码以恢复同步")
                             .font(.system(size: TVTheme.TextSize.caption2))
                             .foregroundColor(TVTheme.textSecondary)
                     }
@@ -101,6 +94,7 @@ struct HongguoAccountSection: View {
             Text(syncing ? "正在同步…" : syncStatusLabel)
                 .font(.system(size: TVTheme.TextSize.body))
                 .foregroundColor(TVTheme.textSecondary)
+                .lineLimit(1)
             ZStack {
                 Image(systemName: "chevron.right")
                     .font(.system(size: TVTheme.TextSize.caption2, weight: .semibold))
@@ -123,16 +117,10 @@ struct HongguoAccountSection: View {
             Image(systemName: "person.crop.circle.fill")
                 .font(.system(size: TVTheme.TextSize.headline))
                 .foregroundColor(TVTheme.textSecondary)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(account.nickname.isEmpty ? "红果用户" : account.nickname)
-                    .font(.system(size: TVTheme.TextSize.body, weight: .semibold))
-                    .foregroundColor(TVTheme.textPrimary)
-                if !account.userId.isEmpty {
-                    Text("ID: \(account.userId)")
-                        .font(.system(size: TVTheme.TextSize.caption2))
-                        .foregroundColor(TVTheme.textSecondary)
-                }
-            }
+            Text(account.nickname.isEmpty ? "红果用户" : account.nickname)
+                .font(.system(size: TVTheme.TextSize.body, weight: .semibold))
+                .foregroundColor(TVTheme.textPrimary)
+                .lineLimit(1)
             Spacer()
         }
         .padding(.horizontal, 28)
@@ -149,7 +137,7 @@ struct HongguoAccountSection: View {
             guard let date = store.lastCloudSyncAt else { return "未同步" }
             let time = Self.timeFormatter.string(from: date)
             if let count = store.lastCloudSyncCount {
-                return "已同步 \(count) 条 · \(time)"
+                return "\(count) 条 · \(time)"
             }
             return "已同步 · \(time)"
         }

@@ -13,14 +13,9 @@ struct UpNextRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text("接下来")
-                    .font(.system(size: TVTheme.TextSize.callout, weight: .bold))
-                    .foregroundColor(TVTheme.textPrimary)
-                Text(" · 停留预览，按下切换")
-                    .font(.system(size: TVTheme.TextSize.caption))
-                    .foregroundColor(TVTheme.textTertiary)
-            }
+            Text("接下来")
+                .font(.system(size: TVTheme.TextSize.callout, weight: .bold))
+                .foregroundColor(TVTheme.textPrimary)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 32) {
                     ForEach(dramas) { drama in

@@ -21,7 +21,9 @@ struct HeroInfoPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            badge
+            if isPreview {
+                previewBadge
+            }
             if !metadata.isEmpty {
                 Text(metadata)
                     .font(.system(size: TVTheme.TextSize.caption, weight: .medium))
@@ -36,7 +38,7 @@ struct HeroInfoPanel: View {
             if !drama.description.isEmpty {
                 Text(drama.description)
                     .font(.system(size: TVTheme.TextSize.body))
-                    .foregroundColor(TVTheme.textPrimary.opacity(0.78))
+                    .foregroundColor(TVTheme.textSecondary)
                     .lineLimit(2)
                     .frame(maxWidth: 900, alignment: .leading)
             }
@@ -47,17 +49,17 @@ struct HeroInfoPanel: View {
         .frame(width: width, alignment: .leading)
     }
 
-    private var badge: some View {
-        Text(isPreview ? "预览" : "热播")
+    private var previewBadge: some View {
+        Text("预览")
             .font(.system(size: TVTheme.TextSize.caption2, weight: .bold))
             .foregroundColor(TVTheme.textPrimary)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .background(Capsule().fill(isPreview ? TVTheme.surfaceBright : TVTheme.accent))
+            .background(Capsule().fill(TVTheme.surfaceBright))
     }
 
     private var metadata: String {
-        var parts = Array(drama.tags.prefix(3))
+        var parts = Array(drama.tags.prefix(2))
         if !drama.releaseLabel.isEmpty { parts.append(drama.releaseLabel) }
         if drama.episodes > 0 { parts.append("共 \(drama.episodes) 集") }
         return parts.joined(separator: " · ")
@@ -95,7 +97,7 @@ struct HeroInfoPanel: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 18) {
             // 同一个按钮换文字和动作（不换视图），焦点在它上面时出错也不会丢焦点。
             TVPrimaryButton(
                 title: status.error == nil ? "全屏观看" : "重试",
@@ -111,7 +113,7 @@ struct HeroInfoPanel: View {
             ) {
                 onTogglePause()
             }
-            TVSecondaryButton(title: isFollowing ? "已追剧" : "追剧", icon: isFollowing ? "heart.fill" : "heart") {
+            TVSecondaryButton(title: isFollowing ? "已追" : "追剧", icon: isFollowing ? "heart.fill" : "heart") {
                 onFollow()
             }
             TVSecondaryButton(title: "选集", icon: "list.number") {

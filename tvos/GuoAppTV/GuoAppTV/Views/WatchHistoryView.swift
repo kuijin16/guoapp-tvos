@@ -77,7 +77,7 @@ struct WatchHistoryView: View {
             Text("观看记录")
                 .font(.system(size: TVTheme.TextSize.headline, weight: .bold))
                 .foregroundColor(TVTheme.textPrimary)
-            Text("\(count) 部 · 按播放键直接续播 · 长按可移除")
+            Text("\(count) 部")
                 .font(.system(size: TVTheme.TextSize.caption))
                 .foregroundColor(TVTheme.textTertiary)
         }
