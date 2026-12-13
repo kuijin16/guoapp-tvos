@@ -4,7 +4,8 @@ import Foundation
 /// 全屏播放页与推荐页的 hero 共用；控件、焦点、弹窗等界面留在各自的视图里。
 /// （从 PlayerView 原样搬来，规则判断见 PlaybackRules。）
 @MainActor
-final class PlaybackSession: ObservableObject {
+final class PlaybackSession: ObservableObject, Identifiable {
+    let id = UUID()
     let drama: Drama
     let episodes: [Episode]
     let controller: PlayerController

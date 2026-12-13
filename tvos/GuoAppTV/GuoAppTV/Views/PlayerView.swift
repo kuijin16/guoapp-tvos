@@ -194,10 +194,11 @@ final class PlayerHostContainerView: UIView {
 /// 全屏播放页：持有这次播放的 PlaybackSession（分集逻辑）与其 PlayerController（mpv）。
 /// 界面在 PlayerScreen 里，它同时观察会话与控制器。
 struct PlayerView: View {
-    @StateObject private var session: PlaybackSession
+    @StateObject private var ownedSession: PlaybackSession
+    private let externalSession: PlaybackSession?
 
     init(drama: Drama, episodes: [Episode], startIndex: Int, startPosition: Double, store: Store) {
-        _session = StateObject(wrappedValue: PlaybackSession(
+        _ownedSession = StateObject(wrappedValue: PlaybackSession(
             drama: drama,
             episodes: episodes,
             startIndex: startIndex,
@@ -205,16 +206,24 @@ struct PlayerView: View {
             store: store,
             controller: PlayerController()
         ))
+        externalSession = nil
+    }
+
+    init(session: PlaybackSession) {
+        _ownedSession = StateObject(wrappedValue: session)
+        externalSession = session
     }
 
     var body: some View {
-        PlayerScreen(session: session, controller: session.controller)
+        let active = externalSession ?? ownedSession
+        PlayerScreen(session: active, controller: active.controller, stopsOnDisappear: externalSession == nil)
     }
 }
 
 private struct PlayerScreen: View {
     @ObservedObject var session: PlaybackSession
     @ObservedObject var controller: PlayerController
+    var stopsOnDisappear = true
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -393,7 +402,7 @@ private struct PlayerScreen: View {
             session.handleProgress(position: value.position, duration: value.duration)
         }
         .onDisappear {
-            session.stop()
+            if stopsOnDisappear { session.stop() }
         }
     }
 

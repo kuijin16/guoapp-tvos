@@ -19,7 +19,8 @@ struct FeedHeroView: View {
 
     @State private var selection = PreviewSelection(committedID: "")
     @State private var path: [Drama] = []
-    @State private var fullScreen: PlaybackPresentation?
+    @State private var fullScreenSession: PlaybackSession?
+    @State private var activeFullScreenSession: PlaybackSession?
     @State private var isVisible = false
     @State private var rowFocused = false
     @State private var upNextFreeze = UpNextFreeze()
@@ -131,15 +132,12 @@ struct FeedHeroView: View {
             guard appState.selectedSource == FeedLoader.hongguoSource else { return }
             Task { await loadFeed(force: true) }
         }
-        .fullScreenCover(item: $fullScreen, onDismiss: startHero) { presentation in
-            PlayerView(
-                drama: presentation.drama,
-                episodes: presentation.episodes,
-                startIndex: presentation.startIndex,
-                startPosition: presentation.startPosition,
-                store: store
-            )
-            .id(presentation.id)
+        .fullScreenCover(item: $fullScreenSession, onDismiss: {
+            activeFullScreenSession?.stop()
+            activeFullScreenSession = nil
+            startHero()
+        }) { session in
+            PlayerView(session: session)
         }
     }
 
@@ -284,7 +282,16 @@ struct FeedHeroView: View {
         // 用户主动转全屏看这部：追剧更新的角标消失（自动播放和预览不算）。
         store.acknowledgeUpdate(dramaID: presentation.drama.id)
         stopHero()
-        fullScreen = presentation
+        let session = PlaybackSession(
+            drama: presentation.drama,
+            episodes: presentation.episodes,
+            startIndex: presentation.startIndex,
+            startPosition: presentation.startPosition,
+            store: store,
+            controller: PlayerController()
+        )
+        activeFullScreenSession = session
+        fullScreenSession = session
     }
 
     private func focusUpNext(_ id: String?) {
