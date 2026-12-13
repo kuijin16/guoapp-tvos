@@ -107,3 +107,36 @@ func TestHgMergeHistoryItems_PrefersNewerAndFillsMetadata(t *testing.T) {
 		t.Fatalf("unexpected merged item: %+v", got)
 	}
 }
+
+func TestHongguoSetAccount_SetAndClear(t *testing.T) {
+	t.Cleanup(func() { _, _ = hongguoSetAccount(nativeInput{}) })
+
+	res, err := hongguoSetAccount(nativeInput{
+		Cookie:       " sessionid=abc ",
+		TTToken:      " tok-123 ",
+		DeviceID:     "111",
+		InstallID:    "222",
+		DeviceCookie: "dev=1",
+	})
+	if err != nil {
+		t.Fatalf("set account error: %v", err)
+	}
+	if res["active"] != true {
+		t.Fatalf("expected active=true, got %+v", res)
+	}
+	acct, ok := hgGetActiveAccount()
+	if !ok || acct.Cookie != "sessionid=abc" || acct.TTToken != "tok-123" || acct.DeviceID != "111" || acct.InstallID != "222" {
+		t.Fatalf("unexpected active account: ok=%v acct=%+v", ok, acct)
+	}
+
+	res, err = hongguoSetAccount(nativeInput{})
+	if err != nil {
+		t.Fatalf("clear account error: %v", err)
+	}
+	if res["active"] != false {
+		t.Fatalf("expected active=false, got %+v", res)
+	}
+	if _, ok := hgGetActiveAccount(); ok {
+		t.Fatal("expected active account cleared")
+	}
+}

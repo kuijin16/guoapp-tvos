@@ -21,6 +21,7 @@ struct ContentView: View {
             DiagnosticLog.record("launch")
             await appState.bootstrap()
             if appState.initialized {
+                await store.syncHongguoAccountToCore()
                 await store.syncHongguoCloudHistory()
             }
         }

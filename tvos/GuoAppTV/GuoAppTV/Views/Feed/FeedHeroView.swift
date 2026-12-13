@@ -127,6 +127,10 @@ struct FeedHeroView: View {
         .onReceive(NotificationCenter.default.publisher(for: .feedHeroTogglePlayback)) { _ in
             if isVisible { togglePlayback() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .hongguoAccountChanged)) { _ in
+            guard appState.selectedSource == FeedLoader.hongguoSource else { return }
+            Task { await loadFeed(force: true) }
+        }
         .fullScreenCover(item: $fullScreen, onDismiss: startHero) { presentation in
             PlayerView(
                 drama: presentation.drama,
@@ -316,6 +320,8 @@ extension Notification.Name {
     static let tabSelectionChanged = Notification.Name("guoapp.tabSelectionChanged")
     /// 要求切到某个标签（object 为下标，由 KeepAliveTabBarController 执行）。
     static let selectTab = Notification.Name("guoapp.selectTab")
+    /// 红果账号登录、切换或退出：通知推荐页强制刷新推荐流。
+    static let hongguoAccountChanged = Notification.Name("guoapp.hongguoAccountChanged")
 }
 
 /// 推荐页骨架：左侧信息栏各行 + 右侧竖屏面板，整体扫光（见 Skeleton.swift）。

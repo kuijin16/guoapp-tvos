@@ -1,5 +1,5 @@
 diff --git a/native/core/provider_hongguo_app.go b/native/core/provider_hongguo_app.go
-index cb0fac2..a04033c 100644
+index cb0fac2..fdc6ded 100644
 --- a/native/core/provider_hongguo_app.go
 +++ b/native/core/provider_hongguo_app.go
 @@ -17,7 +17,10 @@ import (
@@ -43,3 +43,30 @@ index cb0fac2..a04033c 100644
  		"device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"}, "device_type": {"25053RT47C"},
  		"device_brand": {"Redmi"}, "language": {"zh"}, "os_api": {"36"}, "os_version": {"16"},
  		"resolution": {"1280*2772"}, "dpi": {"520"}, "ac": {"wifi"}, "device_id": {deviceID}, "iid": {installID},
+@@ -170,6 +175,11 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
+ 		}
+ 		ctx = context.WithValue(ctx, requestLaneKey{}, "hongguo-helper")
+ 	}
++	acct, hasAcct := hgGetActiveAccount()
++	if hasAcct {
++		deviceID = firstNonEmpty(acct.DeviceID, deviceID)
++		installID = firstNonEmpty(acct.InstallID, installID)
++	}
+ 	query := hongguoAppQuery(deviceID, installID)
+ 	for key, values := range extra {
+ 		query[key] = append([]string(nil), values...)
+@@ -207,6 +217,14 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
+ 		request.Header.Set("Accept", "application/json")
+ 		request.Header.Set("X-XS-From-Web", "0")
+ 		request.Header.Set("Sdk-Version", "2")
++		if hasAcct {
++			if cookie := hgBuildSyncCookie(acct); cookie != "" {
++				request.Header.Set("Cookie", cookie)
++			}
++			if acct.TTToken != "" {
++				request.Header.Set("X-Tt-Token", acct.TTToken)
++			}
++		}
+ 		var commentNonce hongguoCommentNonce
+ 		if comment {
+ 			commentNonce, err = newHongguoCommentNonce()

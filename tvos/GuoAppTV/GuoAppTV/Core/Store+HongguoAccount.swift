@@ -1,13 +1,21 @@
 import Foundation
 
 extension Store {
+    func syncHongguoAccountToCore() async {
+        try? await CoreClient.shared.setAccount(hongguoAccount)
+    }
+
     func completeHongguoLogin(_ account: HongguoAccount) {
         AccountKeychain.save(account)
         hongguoAccount = account
         authExpired = false
         cloudSyncState = .idle
         lastCloudSyncCount = nil
-        Task { await syncHongguoCloudHistory(force: true) }
+        Task {
+            await syncHongguoAccountToCore()
+            NotificationCenter.default.post(name: .hongguoAccountChanged, object: nil)
+            await syncHongguoCloudHistory(force: true)
+        }
     }
 
     func logoutHongguo() {
@@ -17,10 +25,15 @@ extension Store {
         cloudSyncState = .idle
         lastCloudSyncAt = nil
         lastCloudSyncCount = nil
+        Task {
+            await syncHongguoAccountToCore()
+            NotificationCenter.default.post(name: .hongguoAccountChanged, object: nil)
+        }
     }
 
     func syncHongguoCloudHistory(force: Bool = false) async {
         guard let account = hongguoAccount else { return }
+        await syncHongguoAccountToCore()
         guard cloudSyncState != .syncing else { return }
         if !force, let last = lastCloudSyncAt, Date().timeIntervalSince(last) < 30 {
             return

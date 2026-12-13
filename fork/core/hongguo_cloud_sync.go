@@ -27,6 +27,39 @@ const (
 
 var errHongguoAuthExpired = errors.New("红果登录已过期，请重新扫码")
 
+var hgActiveAccount = struct {
+	sync.RWMutex
+	input nativeInput
+	set   bool
+}{}
+
+func hongguoSetAccount(input nativeInput) (map[string]any, error) {
+	acct := nativeInput{
+		Cookie:       strings.TrimSpace(input.Cookie),
+		TTToken:      strings.TrimSpace(input.TTToken),
+		DeviceID:     strings.TrimSpace(input.DeviceID),
+		InstallID:    strings.TrimSpace(input.InstallID),
+		DeviceCookie: strings.TrimSpace(input.DeviceCookie),
+	}
+	active := acct.Cookie != "" || acct.TTToken != "" || acct.DeviceID != "" || acct.InstallID != "" || acct.DeviceCookie != ""
+	hgActiveAccount.Lock()
+	if active {
+		hgActiveAccount.input = acct
+		hgActiveAccount.set = true
+	} else {
+		hgActiveAccount.input = nativeInput{}
+		hgActiveAccount.set = false
+	}
+	hgActiveAccount.Unlock()
+	return map[string]any{"active": active}, nil
+}
+
+func hgGetActiveAccount() (nativeInput, bool) {
+	hgActiveAccount.RLock()
+	defer hgActiveAccount.RUnlock()
+	return hgActiveAccount.input, hgActiveAccount.set
+}
+
 var hgReportState = struct {
 	sync.Mutex
 	lastByBook   map[string]time.Time

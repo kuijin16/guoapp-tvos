@@ -78,6 +78,12 @@ extension CoreClient {
         return HongguoQrPollResult(dict: data)
     }
 
+    func setAccount(_ account: HongguoAccount?) async throws {
+        var payload = account?.authPayload ?? [:]
+        payload["action"] = "hongguoSetAccount"
+        _ = try await call(payload)
+    }
+
     func hongguoCloudHistory(account: HongguoAccount) async throws -> [HongguoCloudHistoryItem] {
         var payload = account.authPayload
         payload["action"] = "hongguoCloudHistory"
