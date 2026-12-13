@@ -120,23 +120,33 @@ struct HeroCoverImage: View {
     /// 显示时的最长边（pt）：hero 面板 1080；模糊的氛围底用 96（2x 屏 192px）再缓存放大。
     var maxPointSize: CGFloat = 1080
     @State private var image: UIImage?
+    @State private var loadedKey: String?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        let key = cacheKey
+        let currentImage = loadedKey == key ? image : nil
         TVTheme.surfaceDim
             .overlay {
-                if let image {
-                    Image(uiImage: image)
+                if let currentImage {
+                    Image(uiImage: currentImage)
                         .resizable()
                         .scaledToFill()
                         .transition(.opacity)
                 }
             }
             .clipped()
-            .animation(.easeIn(duration: 0.25), value: image != nil)
-            .task(id: "\(drama.id)\0\(drama.cover)\0\(pixelSize)") {
-                image = await PosterCache.shared.image(for: drama, maxPixelSize: pixelSize)
+            .animation(.easeIn(duration: 0.25), value: currentImage != nil)
+            .task(id: key) {
+                let fetched = await PosterCache.shared.image(for: drama, maxPixelSize: pixelSize)
+                guard !Task.isCancelled, key == cacheKey else { return }
+                image = fetched
+                loadedKey = fetched == nil ? nil : key
             }
+    }
+
+    private var cacheKey: String {
+        "\(drama.id)\0\(drama.cover)\0\(pixelSize)"
     }
 
     private var pixelSize: Int {

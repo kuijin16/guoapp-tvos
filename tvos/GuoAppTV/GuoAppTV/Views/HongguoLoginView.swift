@@ -191,7 +191,10 @@ struct HongguoLoginView: View {
                         phase = .failed("未获取到账号信息，请刷新重试")
                         return
                     }
-                    store.completeHongguoLogin(account)
+                    guard store.completeHongguoLogin(account) else {
+                        phase = .failed("保存登录凭证失败，请重试")
+                        return
+                    }
                     phase = .confirmed
                     try? await Task.sleep(for: .milliseconds(800))
                     guard !Task.isCancelled else { return }

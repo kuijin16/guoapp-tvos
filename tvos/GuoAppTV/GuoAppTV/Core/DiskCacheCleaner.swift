@@ -48,6 +48,7 @@ enum DiskCacheCleaner {
         var totalBytes: Int64 = 0
 
         for url in items {
+            if url.lastPathComponent.hasPrefix(".cache-write-") { continue }
             guard let values = try? url.resourceValues(forKeys: Set(keys)),
                   values.isRegularFile == true
             else { continue }

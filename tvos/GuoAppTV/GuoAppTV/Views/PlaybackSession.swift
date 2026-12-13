@@ -46,8 +46,9 @@ final class PlaybackSession: ObservableObject, Identifiable {
     /// 下一集媒体预热（拉播放列表与首个分片，让 CDN 边缘与代理连接先热起来）。
     private var warmTask: Task<Void, Never>?
     /// 当前这次换集 / 重试的加载：新的加载开始或停止时取消旧的，
-    /// 只让最后一次加载起播（load() 在解析返回后检查取消）。
+    /// 只让最后一次加载起播（load() 在解析返回后检查取消与代数）。
     private var loadTask: Task<Void, Never>?
+    private var loadGeneration = 0
 
     init(drama: Drama, episodes: [Episode], startIndex: Int, startPosition: Double, store: Store, controller: PlayerController) {
         self.drama = drama
@@ -98,6 +99,7 @@ final class PlaybackSession: ObservableObject, Identifiable {
             warmTask?.cancel()
             warmTask = nil
         }
+        loadGeneration += 1
         currentIndex = index
         startPosition = 0
         lastSavedPosition = -1
@@ -106,6 +108,7 @@ final class PlaybackSession: ObservableObject, Identifiable {
 
     /// 离开播放：存好进度、销毁句柄、取消加载与预取，释放核心里的播放会话。
     func stop() {
+        loadGeneration += 1
         saveProgress(reportToCloud: true)
         controller.stop()
         prefetchTask?.cancel()
@@ -135,6 +138,7 @@ final class PlaybackSession: ObservableObject, Identifiable {
             return
         }
         error = nil
+        let gen = loadGeneration
         let episode = episodes[currentIndex]
         // 优先用预取好的计划（上一集还剩 60 秒时已后台解析好），
         // 切集时免去再等解析地址，是衔接卡顿的主因之一。
@@ -143,7 +147,7 @@ final class PlaybackSession: ObservableObject, Identifiable {
             // 核心里新的播放请求会取消进行中的那个（见 CoreRoute），重发等于把等待再算一遍。
             if prefetchedPlan == nil, let inFlight = prefetchTask {
                 await inFlight.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, gen == loadGeneration else { return }
             }
             let cached = prefetchedPlan
             prefetchedPlan = nil
@@ -163,12 +167,15 @@ final class PlaybackSession: ObservableObject, Identifiable {
                 drama: drama, episode: episode, quality: preferredQuality
             )
             let generation = await CoreClient.shared.gatewayGeneration
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, gen == loadGeneration else {
+                Task { try? await CoreClient.shared.release(session: resolved.session) }
+                return
+            }
             plan = resolved
             planGeneration = generation
             controller.play(plan: resolved, start: startPosition, danmakuEnabled: danmakuEnabled, speed: playbackSpeed, enhancement: videoEnhancement)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, gen == loadGeneration else { return }
             DiagnosticLog.record("resolve failed: \(error.localizedDescription)")
             self.error = error.localizedDescription
         }
@@ -194,6 +201,7 @@ final class PlaybackSession: ObservableObject, Identifiable {
     func handleEnded() {
         if autoAdvance, currentIndex + 1 < episodes.count {
             saveProgress(reportToCloud: true)
+            controller.unload()
             currentIndex += 1
             startPosition = 0
             lastSavedPosition = -1
@@ -205,12 +213,13 @@ final class PlaybackSession: ObservableObject, Identifiable {
 
     func handleFailed() async {
         guard let plan else { return }
+        let gen = loadGeneration
         recordFailure(of: plan)
         // App 挂起期间系统回收了核心的本机播放服务（见 GatewayGeneration）：这个地址是在那之前拿到的，
         // 连不上不是片源的问题。让核心恢复服务，从刚才的位置重新起播，不显示「播放失败」。
         await CoreClient.shared.reviveGateway()
         let generation = await CoreClient.shared.gatewayGeneration
-        guard self.plan?.session == plan.session else { return }
+        guard gen == loadGeneration, self.plan?.session == plan.session else { return }
         if generation != planGeneration {
             DiagnosticLog.record("playback restarted: the gateway was lost since this episode started")
             let position = controller.progress.position
@@ -222,9 +231,14 @@ final class PlaybackSession: ObservableObject, Identifiable {
         if plan.hasAlternative {
             do {
                 let next = try await CoreClient.shared.fallback(plan: plan)
+                guard gen == loadGeneration else {
+                    Task { try? await CoreClient.shared.release(session: next.session) }
+                    return
+                }
                 self.plan = next
                 controller.play(plan: next, start: 0, danmakuEnabled: danmakuEnabled, speed: playbackSpeed, enhancement: videoEnhancement)
             } catch {
+                guard gen == loadGeneration else { return }
                 self.error = error.localizedDescription
             }
         } else {

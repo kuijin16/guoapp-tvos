@@ -11,8 +11,8 @@ extension Store {
         await task.value
     }
 
-    func completeHongguoLogin(_ account: HongguoAccount) {
-        guard AccountKeychain.save(account) else { return }
+    func completeHongguoLogin(_ account: HongguoAccount) -> Bool {
+        guard AccountKeychain.save(account) else { return false }
         accountGeneration += 1
         hongguoAccount = account
         authExpired = false
@@ -23,6 +23,7 @@ extension Store {
             NotificationCenter.default.post(name: .hongguoAccountChanged, object: nil)
             await syncHongguoCloudHistory(force: true)
         }
+        return true
     }
 
     func logoutHongguo() {

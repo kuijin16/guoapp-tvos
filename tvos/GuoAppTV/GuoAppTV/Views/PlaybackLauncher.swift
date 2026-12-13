@@ -15,11 +15,25 @@ struct PlaybackPresentation: Identifiable {
 final class PlaybackLauncher: ObservableObject {
     /// 正在取详情的剧（卡片上显示加载中；期间重复按键忽略）。
     @Published private(set) var loadingDramaID: String?
-    @Published var presentation: PlaybackPresentation?
+    @Published var session: PlaybackSession?
     @Published var errorMessage: String?
 
+    private var activeSession: PlaybackSession?
+    private weak var boundStore: Store?
+
+    func bind(store: Store) {
+        boundStore = store
+    }
+
+    func endSession() {
+        activeSession?.stop()
+        activeSession = nil
+        session = nil
+    }
+
     func play(_ drama: Drama, store: Store) {
-        guard LaunchGate.canStart(loadingDramaID: loadingDramaID, presenting: presentation != nil) else { return }
+        bind(store: store)
+        guard LaunchGate.canStart(loadingDramaID: loadingDramaID, presenting: session != nil) else { return }
         // 用户自己选了这部剧来播：追剧更新的角标消失。
         store.acknowledgeUpdate(dramaID: drama.id)
         loadingDramaID = drama.id
@@ -38,12 +52,13 @@ final class PlaybackLauncher: ObservableObject {
                     errorMessage = "暂无可播放的分集"
                     return
                 }
-                presentation = PlaybackPresentation(
+                startSession(
                     // 与详情页一致：用详情里的剧信息；解析不出 id 时退回传入的剧，保证进度记在同一部剧下。
                     drama: Self.withEpisodeCount(detail.drama.id.isEmpty ? drama : detail.drama, detail.episodes.count),
                     episodes: detail.episodes,
                     startIndex: target.index,
-                    startPosition: target.position
+                    startPosition: target.position,
+                    store: store
                 )
             } catch {
                 errorMessage = UserFacingError.message(for: error)
@@ -54,16 +69,31 @@ final class PlaybackLauncher: ObservableObject {
 
 extension PlaybackLauncher {
     /// 已有分集列表时直接弹出播放页（详情页点分集、继续观看按钮），与 play 共用同一个播放页与防重入。
-    func present(drama: Drama, episodes: [Episode], startIndex: Int, startPosition: Double) {
-        guard LaunchGate.canStart(loadingDramaID: loadingDramaID, presenting: presentation != nil),
-              episodes.indices.contains(startIndex)
+    func present(drama: Drama, episodes: [Episode], startIndex: Int, startPosition: Double, store: Store? = nil) {
+        guard LaunchGate.canStart(loadingDramaID: loadingDramaID, presenting: session != nil),
+              episodes.indices.contains(startIndex),
+              let resolvedStore = store ?? boundStore
         else { return }
-        presentation = PlaybackPresentation(
+        startSession(
             drama: Self.withEpisodeCount(drama, episodes.count),
             episodes: episodes,
             startIndex: startIndex,
-            startPosition: startPosition
+            startPosition: startPosition,
+            store: resolvedStore
         )
+    }
+
+    private func startSession(drama: Drama, episodes: [Episode], startIndex: Int, startPosition: Double, store: Store) {
+        let newSession = PlaybackSession(
+            drama: drama,
+            episodes: episodes,
+            startIndex: startIndex,
+            startPosition: startPosition,
+            store: store,
+            controller: PlayerController()
+        )
+        activeSession = newSession
+        session = newSession
     }
 
     /// 剧信息没给总集数时用分集列表数量补上，记进观看记录后「共 M 集」/「已看完」才能工作。
@@ -81,14 +111,11 @@ private struct PlaybackLauncherModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $launcher.presentation) { presentation in
-                PlayerView(
-                    drama: presentation.drama,
-                    episodes: presentation.episodes,
-                    startIndex: presentation.startIndex,
-                    startPosition: presentation.startPosition,
-                    store: store
-                )
+            .onAppear { launcher.bind(store: store) }
+            .fullScreenCover(item: $launcher.session, onDismiss: {
+                launcher.endSession()
+            }) { session in
+                PlayerView(session: session)
             }
             .alert("无法播放", isPresented: errorShown) {
                 Button("好", role: .cancel) {}
