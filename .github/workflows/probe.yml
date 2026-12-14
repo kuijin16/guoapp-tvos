@@ -1,0 +1,26 @@
+name: Probe macOS runners
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: probe (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-latest
+          - label: macos-15
+          - label: macos-26
+          - label: macos-26-intel
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 20
+    steps:
+      - name: Info
+        run: |
+          uname -a
+          xcodebuild -version || true
+          sw_vers || true
+      - name: Ping
+        run: echo ok
